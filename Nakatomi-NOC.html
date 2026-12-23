@@ -1,0 +1,1454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NAKATOMI NOC: CHRISTMAS EVE</title>
+<style>
+:root{
+  color-scheme:dark;
+  --night:#0b0a1c; --glass:rgba(24,22,52,.62); --line:rgba(190,200,255,.17);
+  --ink:#eef0ff; --dim:#a9abd0;
+  --cyan:#5fe3ff; --gold:#ffc65c; --red:#ff4663; --mint:#7dffc0; --violet:#b69aff;
+  --head:"Avenir Next Condensed","Roboto Condensed","Arial Narrow","Helvetica Neue",Arial,sans-serif;
+  --body:"Avenir Next","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--night);color:var(--ink);font:14px/1.4 var(--body)}
+canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#view.hot{cursor:pointer}
+canvas#view.aim{cursor:crosshair}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.glass{background:var(--glass);border:1px solid var(--line);border-radius:12px;
+  -webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);
+  box-shadow:0 12px 40px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.09)}
+#hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .6s}
+body.live #hud{opacity:1}
+body.live #hud button{pointer-events:auto}
+#hud .num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* left column */
+#left{position:absolute;left:16px;top:16px;width:252px;display:grid;gap:10px}
+#status{padding:12px 14px}
+#clock{font:700 38px/1 var(--head);font-variant-numeric:tabular-nums}
+#waveName{color:var(--dim);margin:3px 0 8px;min-height:20px}
+.bar{height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+.bar i{display:block;height:100%;width:100%;background:var(--c,var(--ink));transform-origin:0 50%}
+.vital{display:grid;grid-template-columns:1fr auto;gap:2px 8px;margin-top:9px}
+.vital .bar{grid-column:1/-1}
+.vital.low span{color:var(--red)}
+#score{font-size:15px}
+
+#stack{padding:8px;display:grid}
+#stack button{display:grid;grid-template-columns:50px 1fr auto;align-items:center;gap:6px;text-align:left;padding:0 8px;border-radius:7px;width:100%}
+#stack button:hover,#stack button.hover{background:rgba(255,255,255,.1)}
+#stack button.sel{background:rgba(255,255,255,.17)}
+#stack .n{height:29px}
+#stack .n b{font:700 15px/1 var(--head)}
+#stack .n em{font-style:normal;color:var(--dim);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stack .n .num{font-size:12px;color:var(--c,var(--dim))}
+#stack .l{height:20px;font-size:12px;color:var(--c,var(--dim))}
+#stack .l::before{content:"";justify-self:center;margin-left:-28px;width:3px;height:20px;background:var(--c,#4aa8c4);opacity:.9}
+#stack .l.cut::before{background:repeating-linear-gradient(var(--red) 0 4px,transparent 4px 9px)}
+#stack .n.first b,#stack button.first{outline:1px solid var(--mint)}
+
+/* right column */
+#right{position:absolute;right:16px;top:16px;width:300px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#tools{display:flex;justify-content:flex-end;gap:6px}
+#tools button{padding:0 9px;height:36px;border-radius:9px;font-size:13px;white-space:nowrap}
+#tools button.on{background:rgba(238,240,255,.9);color:#14122e}
+#inspect{padding:14px}
+#inspect h2{font:700 21px/1.1 var(--head);margin:0}
+#inspect p{margin:3px 0 10px;color:var(--dim)}
+#inspect .chip{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:600;background:var(--c);color:#100e26;margin-bottom:8px}
+#inspect dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:10px 0 0}
+#inspect dt{color:var(--dim)}
+#inspect dd{margin:0;text-align:right;font:12.5px/1.5 var(--mono)}
+#inspect .tip{margin:10px 0 0;padding-top:9px;border-top:1px solid var(--line);color:var(--ink)}
+#log{padding:10px 12px;height:148px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;font:12px/1.45 var(--mono);color:var(--dim)}
+#log div{overflow-wrap:anywhere}
+#log .bad{color:#ff8a9c}#log .good{color:var(--mint)}#log .bgp{color:var(--gold)}
+
+/* centre */
+#alerts{position:absolute;top:16px;left:282px;display:grid;gap:8px;width:clamp(220px,calc(50vw - 440px),300px)}
+.alert{padding:10px 14px;animation:drop .25s ease-out;border-color:var(--c)}
+.alert b{display:block;font:700 18px/1.15 var(--head);color:var(--c)}
+#coach{padding:11px 14px;border-radius:12px;background:var(--ink);color:#14122e;order:-1;box-shadow:0 10px 34px rgba(0,0,0,.45);animation:drop .25s ease-out}
+#coach b{display:block;font:700 19px/1.15 var(--head)}
+#coach.good{background:var(--mint)}
+#labels #marker{background:var(--ink);color:#14122e;border:0;font-size:14px;padding:6px 10px;z-index:2}
+#labels #marker::after{content:"";position:absolute;left:14px;top:100%;border:7px solid transparent;border-top-color:var(--ink)}
+.coach{animation:nudge .9s ease-in-out infinite alternate;outline:2px solid var(--ink)}
+@keyframes nudge{from{outline-offset:0}to{outline-offset:5px}}
+@keyframes drop{from{transform:translateY(-14px);opacity:0}}
+#mode{position:absolute;left:50%;bottom:104px;transform:translateX(-50%);padding:8px 16px;white-space:nowrap;color:var(--mint);font-weight:600}
+#actions{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:10px}
+#actions button{position:relative;width:176px;height:72px;padding:9px 12px;text-align:left;overflow:hidden;display:grid;grid-template-columns:32px 1fr;gap:0 10px;align-items:center}
+#actions button:hover{border-color:var(--c)}
+#actions button.on{border-color:var(--c);box-shadow:0 0 0 1px var(--c),0 0 26px color-mix(in srgb,var(--c) 40%,transparent)}
+#actions kbd{grid-row:1/3;font:700 20px/32px var(--head);text-align:center;border-radius:7px;background:var(--c);color:#100e26;height:32px}
+#actions b{font:700 17px/1.1 var(--head);align-self:end}
+#actions small{color:var(--dim);font-size:12px;align-self:start}
+#actions i{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--c);transform-origin:0 50%}
+#actions button.wait kbd{opacity:.35}
+
+#labels{position:absolute;inset:0;overflow:hidden}
+#labels div{position:absolute;left:0;top:0;white-space:nowrap;font:600 13px/1 var(--head);padding:4px 8px;border-radius:5px;background:rgba(11,10,28,.66);border-left:2px solid var(--c,#8fb7d6);will-change:transform}
+#labels .tag{background:var(--c);color:#100e26;border:0;font-size:12px}
+#vignette{position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 180px 40px rgba(255,30,70,.75)}
+
+/* full-screen cards */
+.screen{position:fixed;inset:0;display:none;overflow:auto;padding:24px}
+.screen.show{display:grid;align-items:end;justify-items:start}
+#menu.show{background:linear-gradient(90deg,rgba(11,10,28,.93) 0,rgba(11,10,28,.72) 40%,transparent 72%)}
+.card{width:min(560px,100%);padding:0 0 3vh 3vw}
+.card h1{font:800 clamp(46px,8.5vw,104px)/.86 var(--head);margin:0 0 14px;letter-spacing:-.01em}
+.card h1 span{display:block;font-size:.42em;line-height:1.1;font-weight:600;color:var(--gold);letter-spacing:0}
+.card p{max-width:52ch;font-size:16px;margin:0 0 16px}
+.how{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;margin:0 0 20px;font-size:15px}
+.how b{color:var(--c);font-family:var(--head);font-size:17px;white-space:nowrap}
+.go{background:var(--ink);color:#14122e;font:700 20px/1 var(--head);padding:16px 28px;border-radius:10px}
+.go:hover{background:var(--gold)}
+.fine{font-size:13px!important;color:var(--dim);margin:14px 0 0!important}
+#end.show,#pause.show{align-items:center;justify-items:center}
+#end .box,#pause .box{width:min(560px,100%);padding:26px 28px}
+#end h2,#pause h2{font:800 clamp(34px,6vw,54px)/.95 var(--head);margin:0 0 10px}
+#end .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}
+#end .stats b{display:block;font:700 26px/1.1 var(--head)}
+#end .stats span{font-size:12.5px;color:var(--dim)}
+#end pre{font:12.5px/1.55 var(--mono);white-space:pre-wrap;margin:0 0 18px;padding:12px 14px;border-radius:8px;background:rgba(0,0,0,.36);color:#cfe9d9}
+#pause.show{background:rgba(11,10,28,.6)}
+#fail{position:fixed;inset:auto 0 0;padding:14px 20px;background:#5b1024;display:none}
+
+@media(max-height:760px) and (min-width:861px){#log{height:92px}#stack .n{height:25px}#stack .l{height:16px}#stack .l::before{height:16px}}
+@media(max-width:1080px) and (min-width:861px){#alerts{top:auto;left:50%;transform:translateX(-50%);bottom:150px;width:min(420px,50vw)}#actions button{width:150px}}
+@media(max-width:860px){
+  #left{left:8px;top:8px;width:128px;gap:6px}
+  #status{padding:8px 10px}#clock{font-size:21px;white-space:nowrap}#waveName{font-size:12px;margin:2px 0 4px}
+  .vital{margin-top:5px;font-size:12px}#stack{padding:4px}
+  #stack button{grid-template-columns:36px 1fr;padding:0 5px;gap:3px}#stack .n em{display:none}#stack .n{height:32px}#stack .n .num{text-align:right}
+  #stack .l{height:24px;font-size:12px}#stack .l::before{height:24px;margin-left:-14px}#stack .l .num{display:none}
+  #right{right:8px;top:8px;width:min(236px,calc(100vw - 152px));gap:6px}#tools{flex-wrap:wrap}#tools button{padding:0 10px;height:38px}
+  #log{display:none}#inspect{padding:9px 11px;font-size:13px}#inspect h2{font-size:17px}#inspect p{display:none}#inspect .tip{margin-top:6px;padding-top:6px}
+  #actions{left:8px;right:8px;bottom:8px;transform:none;gap:6px}
+  #actions button{flex:1;width:auto;min-width:0;height:62px;padding:6px 8px;grid-template-columns:22px minmax(0,1fr);gap:0 6px}
+  #actions kbd{line-height:26px;height:26px;font-size:16px}#actions b{font-size:13px}#actions small{font-size:11px;white-space:nowrap}
+  #alerts{top:auto;left:12px;right:12px;bottom:122px;width:auto}.alert{padding:6px 12px;font-size:13px}.alert b{font-size:16px}
+  #mode{bottom:78px;padding:6px 12px;font-size:13px}#labels .f{display:none}
+  #menu.show{background:linear-gradient(0deg,rgba(11,10,28,.95) 45%,rgba(11,10,28,.35))}.card{padding:0}
+  #end .stats{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:1080px){#alerts:has(#coach) .alert{display:none}}
+@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<canvas id="view" aria-label="3D cutaway of the tower and its network"></canvas>
+<div id="vignette"></div>
+
+<div id="hud">
+  <div id="labels"></div>
+  <div id="left">
+    <section id="status" class="glass">
+      <div id="clock">12:00 AM</div>
+      <div id="waveName">Stand by</div>
+      <div class="bar" title="Time left in this wave"><i id="waveBar" style="--c:var(--ink)"></i></div>
+      <div class="vital" id="vRoof"><span>Roof uplink</span><span class="num"></span><div class="bar"><i style="--c:var(--cyan)"></i></div></div>
+      <div class="vital" id="vVault"><span>Vault subnet</span><span class="num"></span><div class="bar"><i style="--c:var(--gold)"></i></div></div>
+      <div class="vital" id="vBw"><span>Bandwidth</span><span class="num"></span><div class="bar"><i style="--c:var(--mint)"></i></div></div>
+      <div class="vital"><span>Score</span><span class="num" id="score">0</span></div>
+    </section>
+    <nav id="stack" class="glass" aria-label="Floors and risers"></nav>
+  </div>
+  <div id="right">
+    <div id="tools">
+      <button class="glass" data-cam="1" title="Full tower orbit [1]">1 Orbit</button>
+      <button class="glass" data-cam="2" title="Dramatic low angle [2]">2 Low</button>
+      <button class="glass" data-cam="3" title="Top-down riser inspection [3]">3 Riser</button>
+      <button class="glass" id="mute" title="Toggle sound [M]">Mute</button>
+      <button class="glass" id="pauseBtn" title="Pause [P]">Pause</button>
+    </div>
+    <section id="inspect" class="glass" aria-live="off"></section>
+    <section id="log" class="glass" aria-label="Event log"></section>
+  </div>
+  <div id="alerts" role="status"></div>
+  <div id="mode" class="glass" hidden></div>
+  <div id="actions">
+    <button class="glass" data-act="R" style="--c:var(--mint)"><kbd>R</kbd><b>Reroute</b><small></small><i></i></button>
+    <button class="glass" data-act="B" style="--c:var(--violet)"><kbd>B</kbd><b>Blackhole</b><small></small><i></i></button>
+    <button class="glass" data-act="Q" style="--c:var(--gold)"><kbd>Q</kbd><b>Quarantine</b><small></small><i></i></button>
+  </div>
+</div>
+
+<div id="menu" class="screen show"><div class="card">
+  <h1>Nakatomi NOC<span>Christmas Eve</span></h1>
+  <p>The party is on 30, the vault is in the basement, and Hans Gruber's crew has found the wiring closet. You have the night shift. Keep the roof uplink and the vault subnet alive until 5:00 AM.</p>
+  <div class="how">
+    <b style="--c:var(--violet)">B Blackhole</b><span>Point at a riser full of red packets. Purges floods and BGP hijacks.</span>
+    <b style="--c:var(--gold)">Q Quarantine</b><span>Point at a red floor. Scrubs ARP spoofing in 10 seconds, costs bandwidth.</span>
+    <b style="--c:var(--mint)">R Reroute</b><span>When a riser is cut, pick a healthy floor on each side of the break.</span>
+  </div>
+  <button class="go" id="start">Start the shift</button>
+  <p class="fine">Drag to orbit. 1 2 3 change camera, arrow keys step through floors and risers, M mutes, P pauses. <span id="best"></span></p>
+</div></div>
+<div id="pause" class="screen"><div class="box glass"><h2>On hold</h2><p>The attackers have agreed to wait. It's in their SLA.</p><button class="go" id="resume">Resume</button></div></div>
+<div id="end" class="screen"><div class="box glass"><h2 id="endTitle"></h2><p id="endText"></p><div class="stats" id="endStats"></div><pre id="endLog"></pre><button class="go" id="again">Work another shift</button></div></div>
+<div id="fail">Three.js could not load from cdn.jsdelivr.net. The game needs an internet connection the first time it runs, and WebGL enabled in the browser.</div>
+<script>
+// Shown if the module below never boots (CDN blocked, no WebGL).
+addEventListener('error',()=>{if(!window.__noc)document.getElementById('fail').style.display='block'},true);
+addEventListener('unhandledrejection',()=>{if(!window.__noc)document.getElementById('fail').style.display='block'});
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const $ = id => document.getElementById(id);
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Colours above 1.0 are what the bloom pass picks up, so "glow" is a multiplier.
+const glow = (hex, k = 1) => new THREE.Color(hex).multiplyScalar(k);
+const HEX = { cyan: 0x3fd8ff, gold: 0xffb52e, red: 0xff1f45, mint: 0x5dffb0, violet: 0x9a70ff, ice: 0xbcd6ff };
+const CSS = { cyan: 'var(--cyan)', gold: 'var(--gold)', red: 'var(--red)', mint: 'var(--mint)', violet: 'var(--violet)', dim: 'var(--dim)' };
+
+/* ====================================================================
+   1. NETWORK MODEL
+   ==================================================================== */
+const HALF = 7;                       // half the tower's width
+const ROOF = 0, F30 = 1, F20 = 2, F15 = 3, F10 = 4, VAULT = 5, WAN = 6;
+const nodes = [
+  { code: 'ROOF', name: 'Roof', role: 'Satellite uplink and microwave relay', short: 'Uplink', y: 38, peers: 2, vlan: 'VLAN 99 · transit', gear: 'SAT-GW-01' },
+  { code: 'F30', name: 'Floor 30', role: 'Executive party floor', short: 'Party', y: 29, peers: 1, vlan: 'VLAN 30 · guest-wifi', gear: 'AP-CTRL-30' },
+  { code: 'F20', name: 'Floor 20', role: 'Core BGP and MPLS backbone routers', short: 'BGP core', y: 20, peers: 6, vlan: 'VLAN 20 · core', gear: 'PE-CORE-20A/B' },
+  { code: 'F15', name: 'Floor 15', role: 'Firewall and DMZ security cluster', short: 'Firewall', y: 12.5, peers: 2, vlan: 'VLAN 15 · dmz', gear: 'FW-HA-15' },
+  { code: 'F10', name: 'Floor 10', role: 'Corporate VoIP and internal LAN switches', short: 'LAN', y: 5, peers: 1, vlan: 'VLAN 10 · voice/data', gear: 'SW-ACC-10' },
+  { code: 'VLT', name: 'Basement', role: 'Vault subnets and backup generator', short: 'Vault', y: -6, peers: 1, vlan: 'VLAN 7 · vault', gear: 'VAULT-RTR-B1' },
+].map((n, i) => ({ ...n, id: i, isNode: true, pos: new THREE.Vector3(0, n.y + 1.5, 0) }));
+const WAN_POS = new THREE.Vector3(-13, 56, -9);
+
+const links = [];
+function makeLink(a, b, kind) {
+  const A = a === WAN ? WAN_POS : nodes[a].pos, B = nodes[b].pos;
+  const L = { a, b, kind, isLink: true, cut: 0, warn: 0, infected: 0, hole: 0, life: 0, beat: 0,
+    name: kind === 'wan' ? 'WAN' : nodes[a].code + '–' + nodes[b].code };
+  if (kind === 'tunnel') {
+    const side = links.some(l => l.kind === 'tunnel' && l.side === 1) ? -1 : 1;
+    L.side = side;
+    L.curve = new THREE.QuadraticBezierCurve3(A.clone(), new THREE.Vector3(side * 20, (A.y + B.y) / 2, 10), B.clone());
+    L.len = L.curve.getLength();
+    L.at = (t, out) => L.curve.getPoint(t, out);
+  } else {
+    L.len = A.distanceTo(B);
+    L.at = (t, out) => out.lerpVectors(A, B, t);
+  }
+  links.push(L);
+  return L;
+}
+makeLink(WAN, ROOF, 'wan');
+for (let i = 0; i < 5; i++) makeLink(i, i + 1, 'riser');
+const RISERS = links.slice();         // permanent links; tunnels come and go
+
+const G = { state: 'menu', t: 0, wave: 0, waveT: 0, score: 0, bw: 100, packets: [], events: [], queue: [], delivered: 0, purged: 0, hits: 0,
+  holes: 3, holeT: 0, qCool: 0, rCool: 0, split: 0, sel: null, hover: null, mode: null, first: null, rest: 0 };
+const WAVE_LEN = 46, LAST = 5, HOLE_MAX = 3, HOLE_REGEN = 7, Q_COOL = 7, R_COOL = 4, MAX_TUNNELS = 2;
+
+// d = DDoS flood, a = ARP spoof, c = fiber cut, h = BGP hijack
+const WAVES = [
+  { name: 'The guests arrive', speed: 6.2, size: 8, script: 'd3 d15 a24 d35' },
+  { name: 'Bolt cutters in the riser', speed: 6.8, size: 10, script: 'd2 c10 d20 a28 d37' },
+  { name: 'Someone else is announcing our prefix', speed: 7.4, size: 11, script: 'h2 d9 c18 d24 a29 h36' },
+  { name: 'All seven locks but one', speed: 8, size: 13, script: 'd1 a6 h13 c19 d24 a31 d35 h39' },
+  { name: 'The last lock', speed: 8.6, size: 15, script: 'c1 d3 a9 h14 d19 a23 c28 d30 h34 d38' },
+];
+
+function resetNetwork() {
+  for (const L of links.slice()) if (L.kind === 'tunnel') dropTunnel(L);
+  for (const n of nodes) Object.assign(n, { hp: 100, cpu: rand(16, 26), comp: 0, compT: 0, q: 0, down: 0, up: n.peers, hist: Array(40).fill(20), blink: 0 });
+  for (const L of links) Object.assign(L, { cut: 0, warn: 0, infected: 0, hole: 0, beat: 0 });
+  Object.assign(G, { t: 0, wave: 0, waveT: 0, score: 0, bw: 100, packets: [], events: [], queue: [], delivered: 0, purged: 0, hits: 0,
+    holes: HOLE_MAX, holeT: 0, qCool: 0, rCool: 0, split: 0, rest: 0, legitT: 0, goldT: 1 });
+}
+const healthy = n => !n.down && !n.q && !n.comp;
+const other = (L, id) => L.a === id ? L.b : L.a;
+
+// Shortest path by fibre length. Tunnels carry a worse metric, so they only win when the primary riser is gone.
+function nextHop(from, to, legit) {
+  const dist = Array(7).fill(Infinity), via = Array(7).fill(null), done = Array(7).fill(false);
+  dist[to] = 0;
+  for (;;) {
+    let u = -1;
+    for (let i = 0; i < 7; i++) if (!done[i] && dist[i] < Infinity && (u < 0 || dist[i] < dist[u])) u = i;
+    if (u < 0) return null;
+    if (u === from) return via[from];
+    done[u] = true;
+    if (u !== to && (u === WAN || nodes[u].down || (legit && nodes[u].q))) continue;
+    for (const L of links) {
+      if (L.cut || (L.a !== u && L.b !== u)) continue;
+      const v = other(L, u), d = dist[u] + L.len * (L.kind === 'tunnel' ? 1.6 : 1);
+      if (d < dist[v]) { dist[v] = d; via[v] = L; }
+    }
+  }
+}
+function send(type, from, to, link) {
+  const L = link || nextHop(from, to, type !== 'red');
+  if (!L || G.packets.length > 380) return null;
+  const p = { type, to, link: L, dir: L.a === from ? 1 : -1, t: 0, speed: type === 'red' ? WAVES[G.wave].speed * rand(.92, 1.08) : rand(9, 12), phase: rand(0, 6), off: rand(0, 6.28), checked: false };
+  G.packets.push(p);
+  return p;
+}
+const packetPos = (p, out) => p.link.at(p.dir > 0 ? p.t : 1 - p.t, out);
+const kill = p => { p.dead = true; };
+const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
+
+function purge(p, colour) {
+  kill(p); G.purged++; G.score += 25;
+  burst(packetPos(p, tmp), colour, 7, 4);
+  sfx.purge();
+}
+function hurt(n, amount) {
+  if (G.state !== 'play') return;
+  const before = n.hp;
+  n.hp = Math.max(0, n.hp - amount);
+  if (before >= 30 && n.hp < 30) alertMsg('red', n.name + ' is failing', 'Under 30% integrity. Clear what is hitting it.');
+  if (n.hp <= 0) finish(false, n);
+}
+function arrive(p) {
+  const id = p.dir > 0 ? p.link.b : p.link.a;
+  if (id === WAN) { kill(p); if (p.type !== 'red') G.delivered++; return; }
+  const n = nodes[id];
+  if (p.type === 'red') {
+    if (n.q) { purge(p, HEX.mint); return; }
+    if (n.down) { kill(p); burst(n.pos, HEX.red, 5, 3); return; }
+    n.cpu += 6; n.blink = 1;
+    if (id === p.to) {
+      kill(p); G.hits++;
+      burst(n.pos, HEX.red, 16, 7); ring(n.pos, HEX.red, 5);
+      shake(.22); sfx.hit(); vignette = Math.max(vignette, .5);
+      coach.blame[p.src || 'd'] += 5; hurt(n, 5);
+      return;
+    }
+    if (id === F15 && !n.comp && Math.random() < .35) { purge(p, HEX.gold); return; }
+  } else {
+    if (n.down || n.q) { kill(p); return; }
+    n.cpu += 1.2;
+    if (p.type === 'gold') { n.cpu -= 5; n.up = Math.min(n.peers, n.up + 1); }
+    if (id === p.to) { kill(p); G.delivered++; G.score += p.type === 'gold' ? 15 : 10; return; }
+  }
+  const L = nextHop(id, p.to, p.type !== 'red');
+  if (!L) {                                        // nowhere to go
+    kill(p);
+    if (p.type === 'red') { n.cpu += 7; burst(n.pos, HEX.red, 6, 4); }
+    return;
+  }
+  p.link = L; p.dir = L.a === id ? 1 : -1; p.t = 0; p.checked = false;
+}
+function overload(n) {
+  n.down = 6; n.cpu = 100; n.up = 0;
+  log('bad', `%SYS-2-CPUHOG: ${n.gear} watchdog reload`);
+  alertMsg('red', n.name + ' overloaded', 'Rebooting. Nothing routes through it for 6 seconds.');
+  boom(n.pos, HEX.red, 1); sfx.overload();
+  if (n.id === ROOF || n.id === VAULT) hurt(n, 8);
+}
+
+const ATTACKS = {
+  d() {
+    const size = WAVES[G.wave].size;
+    for (let i = 0; i < size; i++) G.queue.push({ at: G.t + 1.2 + i * .4, fn: () => send('red', WAN, i % 2 ? VAULT : ROOF, links[0]) });
+    alertMsg('red', 'DDoS flood inbound', 'Point at the WAN beam above the roof and press B.', links[0]);
+    log('bad', `%SEC-4-FLOOD: ${size * 40}k pps UDP toward ${nodes[ROOF].gear}`);
+  },
+  a() {
+    const n = pick([F30, F10, F15].map(i => nodes[i]).filter(n => healthy(n)));
+    if (!n) return;
+    n.comp = 20; n.compT = 2.2;
+    alertMsg('red', 'ARP spoofing on ' + n.name, 'Point at the red floor and press Q.', n);
+    log('bad', `%ARP-4-DUPADDR: gateway MAC changed on ${n.vlan.split(' · ')[0]}`);
+    boom(n.pos, HEX.red, .35);
+  },
+  c() {
+    const L = pick(RISERS.slice(1).filter(l => !l.cut && !l.infected));
+    if (!L) return;
+    L.warn = 3;
+    alertMsg('gold', 'Movement in riser ' + L.name, 'That fiber is about to be cut. Be ready to press R.', L);
+    log('bad', `%ENV-3-VIBRATION: conduit ${L.name} tamper switch open`);
+  },
+  h() {
+    const L = pick([links[2], links[3]].filter(l => !l.cut && !l.warn));
+    if (!L) return;
+    L.infected = 20; L.beat = 1.5; nodes[F20].up = 2;
+    alertMsg('red', 'BGP hijack on ' + L.name, 'Good traffic is turning red there. Point at the riser and press B.', L);
+    log('bad', '%BGP-3-HIJACK: 10.7.0.0/24 now via AS 64666 (not us)');
+  },
+};
+function severLink(L) {
+  L.warn = 0; L.cut = 24;
+  for (const p of G.packets) if (p.link === L) { kill(p); burst(packetPos(p, tmp), HEX.cyan, 3, 4); }
+  L.at(.5, tmp2);
+  boom(tmp2, HEX.gold, .9); sfx.cut();
+  alertMsg('red', `Riser ${L.name} severed`, 'Press R, then a healthy floor on each side of the break.', L);
+  log('bad', `%LINK-3-UPDOWN: ${L.name} trunk down, loss of light`);
+}
+
+/* ---- player actions ---- */
+function blackhole(L) {
+  if (G.holes < 1) return deny('No blackhole routes ready');
+  if (L.cut) return deny('That fiber is cut. There is nothing to drop.');
+  G.holes--; L.hole = 7; setMode(null); coachWin('d');
+  if (L.infected) { L.infected = 0; nodes[F20].up = nodes[F20].peers; G.score += 150; log('good', `Hijacked prefix withdrawn on ${L.name}`); }
+  log('good', `route-map RTBH ${L.name} set community 65535:666`);
+  L.at(.5, tmp2); ring(tmp2, HEX.violet, 6); flash(tmp2, HEX.violet, 7); sfx.hole();
+}
+function quarantine(n) {
+  if (G.qCool > 0) return deny('ACL engine still compiling');
+  if (n.q) return deny(n.name + ' is already isolated');
+  if (n.down) return deny(n.name + ' is rebooting');
+  if (n.comp) { G.score += 150; log('good', `Rogue host evicted from ${n.name}`); }
+  G.qCool = Q_COOL; n.q = 10; coachWin('a'); n.comp = 0; setMode(null);
+  log('good', `ip access-group QUARANTINE in → ${n.vlan.split(' · ')[0]}`);
+  ring(n.pos, HEX.mint, 9); sfx.quarantine();
+}
+function tunnel(a, b) {
+  if (a === b) return deny('Pick a different second floor');
+  if (!healthy(a) || !healthy(b)) return deny('Both ends must be healthy');
+  G.rCool = R_COOL;
+  const [hi, lo] = a.id < b.id ? [a, b] : [b, a];
+  const L = makeLink(hi.id, lo.id, 'tunnel');
+  L.life = 28; buildTunnel(L); setMode(null); coachWin('c');
+  G.score += 50;
+  log('good', `mpls traffic-eng tunnel ${hi.code}→${lo.code} up, metric 160`);
+  ring(a.pos, HEX.mint, 7); ring(b.pos, HEX.mint, 7); sfx.tunnel();
+}
+function dropTunnel(L) {
+  for (const p of G.packets) if (p.link === L) kill(p);
+  links.splice(links.indexOf(L), 1);
+  if (L.mesh) { scene.remove(L.mesh); L.mesh.geometry.dispose(); L.mesh.material.dispose(); }
+  if (G.sel === L) G.sel = null;
+  if (G.hover === L) G.hover = null;
+}
+function deny(text) { sfx.deny(); flashMode(text); }
+let modeNote = 0;
+function flashMode(text) { $('mode').textContent = text; $('mode').hidden = false; $('mode').style.color = 'var(--red)'; modeNote = 1.6; }
+function setMode(m) {
+  G.mode = m; G.first = null; modeNote = 0;
+  showMode();
+}
+function showMode() {
+  const el = $('mode');
+  el.hidden = !G.mode; el.style.color = '';
+  if (G.mode) el.textContent = { B: 'Blackhole: choose a riser', Q: 'Quarantine: choose a floor', R: G.first ? `Reroute from ${G.first.name}: choose the far end` : 'Reroute: choose the first floor' }[G.mode];
+  canvas.classList.toggle('aim', !!G.mode);
+}
+function press(k) {
+  if (G.state !== 'play') return;
+  if (G.mode === k) { setMode(null); return; }
+  if (k === 'B') {
+    if (G.holes < 1) return deny('No blackhole routes ready');
+    const L = G.hover?.isLink ? G.hover : (!G.hover && G.sel?.isLink ? G.sel : null);
+    return L ? blackhole(L) : setMode('B');
+  }
+  if (k === 'Q') {
+    if (G.qCool > 0) return deny('ACL engine still compiling');
+    const n = G.hover?.isNode ? G.hover : (!G.hover && G.sel?.isNode ? G.sel : null);
+    return n ? quarantine(n) : setMode('Q');
+  }
+  if (G.rCool > 0) return deny('Tunnel controller busy');
+  if (links.length - RISERS.length >= MAX_TUNNELS) return deny('Both tunnels are in use');
+  setMode('R');
+  const n = G.hover?.isNode ? G.hover : null;
+  if (n && healthy(n)) { G.first = n; showMode(); }
+  sfx.click();
+}
+function choose(obj) {
+  if (!obj) { if (!G.mode) G.sel = null; return; }
+  if (G.state === 'play' && G.mode) {
+    if (G.mode === 'B') return obj.isLink ? blackhole(obj) : deny('Blackholes go on risers, not floors');
+    if (G.mode === 'Q') return obj.isNode ? quarantine(obj) : deny('Quarantine a floor, not a riser');
+    if (!obj.isNode) return deny('Tunnels start and end on floors');
+    if (!healthy(obj)) return deny(obj.name + ' is not healthy');
+    if (!G.first) { G.first = obj; sfx.click(); return showMode(); }
+    return tunnel(G.first, obj);
+  }
+  G.sel = obj; sfx.click(); drawInspector();
+}
+
+/* ---- coach: waves 1 and 2 only, and only when a problem is going unanswered ---- */
+const coach = { key: '', age: 0, quiet: 0, tip: null, good: 0, tick: 0, blame: { d: 0, a: 0, c: 0 } };
+function findProblem() {
+  const cut = links.find(l => l.cut);
+  if (cut && G.split > 0) {
+    const a = nodes.slice(0, cut.a + 1).reverse().find(healthy), b = nodes.slice(cut.b).find(healthy);
+    const free = links.length - RISERS.length < MAX_TUNNELS && G.rCool <= 0;
+    if (!a || !b || !free) return { kind: 'c', o: cut, title: 'The tower is split', text: 'No tunnel is available yet. Clear any red floor with Q, then try R again.', act: null, at: null };
+    const next = G.mode !== 'R' ? null : !G.first ? a : G.first.id <= cut.a ? b : a;
+    return { kind: 'c', o: cut, act: G.mode === 'R' ? null : 'R', at: next || cut, mark: next ? 'Click here' : 'Broken here',
+      title: next ? `Now click ${next.name}` : 'Press R to bridge the cut',
+      text: next ? 'The tunnel needs one healthy floor on each side of the break.' : `Then click ${a.name} and ${b.name}. Until they connect, the roof and vault both lose health.` };
+  }
+  const bad = nodes.find(n => n.comp && !n.down);
+  if (bad) return { kind: 'a', o: bad, act: G.mode === 'Q' ? null : 'Q', at: bad, mark: G.mode === 'Q' ? 'Click here' : 'Quarantine this floor',
+    title: G.qCool > 0 ? `Quarantine ready in ${Math.ceil(G.qCool)}s` : G.mode === 'Q' ? `Now click ${bad.name}` : `Press Q, then click ${bad.name}`,
+    text: 'It has been hijacked and will keep sending red packets until you isolate it.' };
+  const red = new Map();
+  for (const p of G.packets) if (p.type === 'red' && !p.link.hole && !p.link.cut) red.set(p.link, (red.get(p.link) || 0) + 1);
+  const [L, count] = [...red].sort((x, y) => y[1] - x[1])[0] || [];
+  if (count >= 3) {
+    const what = L.kind === 'wan' ? 'the WAN beam' : L.kind === 'tunnel' ? 'the green tunnel' : 'riser ' + L.name;
+    return { kind: 'd', o: L, act: G.mode === 'B' ? null : 'B', at: L, mark: G.mode === 'B' ? 'Click here' : 'Blackhole this',
+      title: G.holes < 1 ? 'Out of blackhole routes' : G.mode === 'B' ? `Now click ${what}` : `Press B, then click ${what}`,
+      text: G.holes < 1 ? 'One comes back every 7 seconds. Save them for big groups of red packets.' : 'It destroys every red packet there for 7 seconds. Use it early, before they reach the roof.' };
+  }
+  return null;
+}
+function runCoach(dt) {
+  coach.good = Math.max(0, coach.good - dt);
+  const on = G.state === 'play' && G.wave < 2 && G.rest <= 0, p = on ? findProblem() : null;
+  if (p) {
+    if (coach.key !== p.kind) { coach.key = p.kind; coach.age = 0; }
+    coach.age += dt; coach.quiet = 0;
+    const hurting = Math.min(nodes[ROOF].hp, nodes[VAULT].hp) < 70;
+    coach.tip = coach.age > (hurting ? .6 : p.kind === 'd' ? 1.3 : 2.5) ? p : null;
+  } else if (!on || (coach.quiet += dt) > .5) { coach.key = ''; coach.tip = null; }
+  if ((coach.tick -= dt) <= 0) { coach.tick = .1; drawCoach(); }
+}
+function coachWin(kind) {                          // confirm it when a tip was on screen and the player acted on it
+  if (coach.tip?.kind !== kind) return;
+  coach.good = 2.4; coach.key = ''; coach.tip = null; coach.tick = 0;
+  coach.praise = { d: ['Flood blackholed', 'Same move every time the flood alarm sounds.'], a: ['Floor isolated', 'It will be clean again in 10 seconds.'], c: ['Tunnel up', 'It holds until the fiber is spliced.'] }[kind];
+}
+function drawCoach() {
+  const t = coach.tip, el = coach.el, show = t || coach.good > 0;
+  if (!show) el.remove(); else {
+    const [title, text] = t ? [t.title, t.text] : coach.praise;
+    if (el.dataset.t !== title + text) { el.dataset.t = title + text; el.children[0].textContent = title; el.children[1].textContent = text; }
+    el.classList.toggle('good', !t);
+    if (!el.isConnected) $('alerts').append(el);
+  }
+  for (const o of order) o.row.classList.toggle('coach', !!t && t.at === o);
+  document.querySelectorAll('[data-act]').forEach(b => b.classList.toggle('coach', !!t && t.act === b.dataset.act));
+  coach.mark.hidden = !t?.at; if (t?.at) coach.mark.textContent = t.mark;
+}
+
+/* ---- simulation step ---- */
+function startWave(i) {
+  G.wave = i; G.waveT = 0;
+  G.events = WAVES[i].script.split(' ').map(s => ({ k: s[0], at: +s.slice(1) + rand(0, 1.2) }));
+  alertMsg('gold', `${i ? i : 12}:00 AM`, WAVES[i].name);
+  log('bgp', `--- ${i ? i : 12}:00 AM: ${WAVES[i].name.toLowerCase()} ---`);
+  sfx.wave();
+}
+function step(dt) {
+  G.t += dt;
+  if (G.state === 'play') {
+    if (G.rest > 0) {
+      G.rest -= dt;
+      if (G.rest <= 0) startWave(G.wave + 1);
+    } else {
+      G.waveT += dt;
+      while (G.events.length && G.events[0].at <= G.waveT) ATTACKS[G.events.shift().k]();
+      if (G.waveT >= WAVE_LEN) {
+        if (G.wave === LAST - 1) return finish(true);
+        G.rest = 5; G.score += 500; G.holes = HOLE_MAX;
+        for (const n of [nodes[ROOF], nodes[VAULT]]) n.hp = Math.min(100, n.hp + 15);
+        alertMsg('mint', 'Wave cleared', 'Roof and vault patched 15%. Blackhole routes refilled.');
+      }
+    }
+  }
+  for (const q of G.queue) if (q.at <= G.t) { q.done = true; if (G.state === 'play') q.fn(); }
+  G.queue = G.queue.filter(q => !q.done);
+
+  // background traffic
+  if ((G.legitT -= dt) <= 0) {
+    G.legitT = rand(.3, .6);
+    const pair = pick([[ROOF, VAULT], [VAULT, ROOF], [WAN, F30], [WAN, F10], [F30, WAN], [F10, F20], [F10, WAN], [ROOF, F15], [F30, VAULT]]);
+    send('cyan', pair[0], pair[1]);
+  }
+  if ((G.goldT -= dt) <= 0) {
+    G.goldT = rand(1, 1.7);
+    const o = pick([WAN, ROOF, F30, F15, F10, VAULT]);
+    Math.random() < .5 ? send('gold', F20, o) : send('gold', o, F20);
+  }
+
+  for (const L of links.slice()) {
+    if (L.warn > 0 && (L.warn -= dt) <= 0) severLink(L);
+    if (L.cut > 0 && (L.cut -= dt) <= 0) { L.cut = 0; log('good', `Splice complete on ${L.name}`); }
+    if (L.hole > 0) L.hole = Math.max(0, L.hole - dt);
+    if (L.infected > 0) {
+      L.infected = Math.max(0, L.infected - dt);
+      if (!L.infected) nodes[F20].up = nodes[F20].peers;
+      if ((L.beat -= dt) <= 0) {
+        L.beat = 1.5;
+        const down = Math.random() < .5, p = send('red', down ? L.a : L.b, down ? VAULT : ROOF, L);
+        if (p) p.t = .5;
+      }
+    }
+    if (L.kind === 'tunnel' && (L.life -= dt) <= 0) { log('', `Tunnel ${L.name} torn down`); dropTunnel(L); }
+  }
+  for (const n of nodes) {
+    n.cpu = clamp(n.cpu + (20 - n.cpu) * .2 * dt, 5, 130);
+    n.blink = Math.max(0, n.blink - dt * 2.5);
+    if (n.q > 0) { n.q = Math.max(0, n.q - dt); n.cpu = Math.max(8, n.cpu - 6 * dt); }
+    if (n.down > 0 && (n.down -= dt) <= 0) { n.down = 0; n.cpu = 35; n.up = n.peers; log('good', `${n.gear} back online`); }
+    if (n.comp > 0) {
+      n.comp = Math.max(0, n.comp - dt); n.cpu += 7 * dt;
+      if ((n.compT -= dt) <= 0 && !n.down) { n.compT = 1.35; send('red', n.id, n.id === F30 ? ROOF : Math.random() < .7 ? VAULT : ROOF); const p = G.packets[G.packets.length - 1]; if (p?.type === 'red' && !p.t) p.src = 'a'; }
+    }
+    if (n.cpu >= 100 && !n.down) overload(n);
+  }
+  for (const p of G.packets) {
+    if (p.dead) continue;
+    const L = p.link;
+    p.t += p.speed * dt / L.len;
+    if (L.hole && p.type === 'red') { purge(p, HEX.violet); continue; }
+    if (!p.checked && p.t >= .5 && p.type !== 'red') {
+      p.checked = true;
+      if (L.hole && Math.random() < .3) { kill(p); continue; }       // collateral damage
+      if (L.infected && Math.random() < .6) { p.type = 'red'; p.to = Math.random() < .6 ? VAULT : ROOF; p.speed = WAVES[G.wave].speed;
+        const goal = nodes[p.to].pos.y > L.at(.5, tmp).y ? L.a : L.b; p.dir = goal === L.b ? 1 : -1; p.t = .5; }
+    }
+    if (p.t >= 1) arrive(p);
+  }
+  G.packets = G.packets.filter(p => !p.dead);
+
+  runCoach(dt);
+  if (G.state === 'play') {
+    // Roof and vault need a live path between them, or their keepalives time out.
+    const joined = nextHop(ROOF, VAULT, false);
+    G.split = joined ? 0 : G.split + dt;
+    if (G.split > 5) { coach.blame.c += 3.4 * dt; hurt(nodes[ROOF], 1.7 * dt); if (G.state === 'play') hurt(nodes[VAULT], 1.7 * dt); }
+    let target = 100;
+    for (const n of nodes) target -= n.q ? 22 : n.down ? 16 : n.comp ? 8 : 0;
+    for (const L of links) target -= L.hole ? 7 : 0;
+    if (!joined) target -= 40;
+    G.bw = lerp(G.bw, clamp(target, 5, 100), 1 - Math.exp(-dt * 1.5));
+    G.score += G.bw * .12 * dt;
+    if (G.holes < HOLE_MAX) { if ((G.holeT += dt) >= HOLE_REGEN) { G.holeT = 0; G.holes++; } } else G.holeT = 0;
+    G.qCool = Math.max(0, G.qCool - dt);
+    G.rCool = Math.max(0, G.rCool - dt);
+  }
+}
+
+/* ====================================================================
+   2. RENDERER, CAMERA, SKY
+   ==================================================================== */
+const canvas = $('view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x15122f, .0052);
+const camera = new THREE.PerspectiveCamera(46, 1, .5, 700);
+camera.position.set(52, 44, 58);
+const controls = new OrbitControls(camera, canvas);
+Object.assign(controls, { enableDamping: true, dampingFactor: .07, enablePan: false, minDistance: 22, maxDistance: 170, maxPolarAngle: Math.PI * .63, autoRotate: !calm, autoRotateSpeed: .35 });
+controls.target.set(0, 17, 0);
+
+// Multisampled HDR target, so the thin facade lines stay smooth after bloom
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
+composer.addPass(new RenderPass(scene, camera));
+const BLOOM = .5;
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), BLOOM, .55, .85);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+let useBloom = true, ratio = Math.min(devicePixelRatio || 1, 2);
+
+scene.add(new THREE.HemisphereLight(0xaebcff, 0x2a1838, 1.5));
+const moonLight = new THREE.DirectionalLight(0xcfdcff, 1.7);
+moonLight.position.set(-30, 60, 25);
+scene.add(moonLight);
+
+function canvasTex(w, h, draw, repeat) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
+  return t;
+}
+const mesh = (geo, mat, x = 0, y = 0, z = 0, parent) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (parent) parent.add(m); return m; };
+const box = (w, h, d, mat, x, y, z, parent) => mesh(new THREE.BoxGeometry(w, h, d), mat, x, y, z, parent);
+const cyl = (r1, r2, h, mat, x, y, z, parent, seg = 20) => mesh(new THREE.CylinderGeometry(r1, r2, h, seg), mat, x, y, z, parent);
+const basic = (color, o = {}) => new THREE.MeshBasicMaterial({ color, ...o });
+const solid = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .55, metalness: .25, ...o });
+const additive = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false };
+
+// Night sky, painted once
+{
+  const tex = canvasTex(1024, 512, (g, w, h) => {
+    const s = g.createLinearGradient(0, 0, 0, h);
+    s.addColorStop(0, '#060616'); s.addColorStop(.3, '#0f0e2b'); s.addColorStop(.44, '#241a48'); s.addColorStop(.5, '#4a2c56'); s.addColorStop(.56, '#1a1230'); s.addColorStop(1, '#0a0818');
+    g.fillStyle = s; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 420; i++) { g.fillStyle = `rgba(225,232,255,${rand(.1, .75)})`; const r = rand(.4, 1.1); g.fillRect(rand(0, w), rand(0, h * .42), r, r); }
+  });
+  const sky = mesh(new THREE.SphereGeometry(400, 32, 20), basic(0xffffff, { map: tex, side: THREE.BackSide, fog: false, depthWrite: false }));
+  sky.renderOrder = -3; scene.add(sky);
+}
+// Snowy ground. Drawn first without depth so the basement always reads through it.
+{
+  const tex = canvasTex(1024, 1024, (g, w) => {
+    g.fillStyle = '#1b1938'; g.fillRect(0, 0, w, w);
+    for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(150,160,220,${rand(.01, .06)})`; g.beginPath(); g.arc(rand(0, w), rand(0, w), rand(4, 34), 0, 7); g.fill(); }
+    g.strokeStyle = 'rgba(255,186,104,.2)'; g.lineWidth = 5;
+    for (let i = 0; i <= 8; i++) { const p = i * w / 8; g.beginPath(); g.moveTo(p, 0); g.lineTo(p, w); g.moveTo(0, p); g.lineTo(w, p); g.stroke(); }
+    const pit = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, 90);
+    pit.addColorStop(0, '#08071a'); pit.addColorStop(.75, '#0d0b22'); pit.addColorStop(1, 'rgba(27,25,56,0)');
+    g.fillStyle = pit; g.fillRect(0, 0, w, w);
+  });
+  const ground = mesh(new THREE.CircleGeometry(230, 48), basic(0xffffff, { map: tex, depthWrite: false }));
+  ground.rotation.x = -Math.PI / 2; ground.renderOrder = -2; scene.add(ground);
+}
+// City blocks beyond the camera's reach
+{
+  const tex = canvasTex(64, 128, (g, w, h) => {
+    g.fillStyle = '#14122c'; g.fillRect(0, 0, w, h);
+    for (let y = 4; y < h - 4; y += 8) for (let x = 4; x < w - 4; x += 8) if (Math.random() < .3) { g.fillStyle = pick(['#d99a55', '#b9824c', '#7f9bd0', '#5b5f96']); g.fillRect(x, y, 4, 4); }
+  });
+  const N = 230, city = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), basic(0xffffff, { map: tex }), N), o = new THREE.Object3D();
+  for (let i = 0; i < N; i++) {
+    const a = rand(0, 6.283), r = rand(135, 225), h = rand(5, 19) + (Math.random() < .12 ? 16 : 0);
+    o.position.set(Math.cos(a) * r, h / 2, Math.sin(a) * r); o.rotation.y = pick([0, .35, .8]); o.scale.set(rand(7, 15), h, rand(7, 15));
+    o.updateMatrix(); city.setMatrixAt(i, o.matrix); city.setColorAt(i, new THREE.Color().setScalar(rand(.55, 1)));
+  }
+  city.frustumCulled = false; scene.add(city);
+}
+// Snow: positions wrap in the vertex shader, so the CPU never touches a flake
+const SNOW_VERT = `
+uniform float uTime; uniform float uScale; attribute float aSize; attribute float aSeed; varying float vA;
+void main(){
+  vec3 p = position;
+  p.y = mod(position.y - uTime * (2.2 + aSeed * 2.4), 84.0) - 6.0;
+  p.x += sin(uTime * .5 + aSeed * 40.0) * 1.6 + uTime * 0.0;
+  p.z += cos(uTime * .4 + aSeed * 60.0) * 1.6;
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  vA = smoothstep(2.0, 12.0, -mv.z) * (.35 + aSeed * .5) * smoothstep(-6.0, -2.0, p.y);
+  gl_PointSize = clamp(aSize * uScale / -mv.z, 1.0, 18.0);
+  gl_Position = projectionMatrix * mv;
+}`;
+const SNOW_FRAG = `
+varying float vA;
+void main(){
+  float d = length(gl_PointCoord - .5);
+  float a = smoothstep(.5, .1, d) * vA;
+  if (a < .01) discard;
+  gl_FragColor = vec4(vec3(.72, .78, .95), a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+const snowMat = new THREE.ShaderMaterial({ uniforms: { uTime: { value: 0 }, uScale: { value: 500 } }, vertexShader: SNOW_VERT, fragmentShader: SNOW_FRAG, transparent: true, depthWrite: false });
+{
+  const N = 3600, pos = new Float32Array(N * 3), size = new Float32Array(N), seed = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    let x, z; do { x = rand(-75, 75); z = rand(-75, 75); } while (Math.abs(x) < 10 && Math.abs(z) < 10);   // none indoors
+    pos.set([x, rand(0, 84), z], i * 3); size[i] = rand(.16, .42); seed[i] = Math.random();
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+  geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
+  const snow = new THREE.Points(geo, snowMat); snow.frustumCulled = false; snow.renderOrder = 5; scene.add(snow);
+}
+
+/* ====================================================================
+   3. THE TOWER
+   ==================================================================== */
+// Facade lines carry their wall's normal. Walls facing the camera fade out: a cutaway from every angle.
+const FACADE_VERT = `
+varying float vFace; varying float vY;
+void main(){
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vec3 toCam = normalize(cameraPosition - w.xyz);
+  vFace = dot(toCam, normalize(normal)); vY = w.y;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+const FACADE_FRAG = `
+uniform vec3 uColor; uniform vec3 uAlarm; uniform float uHeat; uniform float uTime; varying float vFace; varying float vY;
+void main(){
+  float a = mix(.5, .09, smoothstep(-.12, .12, vFace));
+  float sweep = exp(-abs(vY - mod(uTime * 6.0, 60.0) + 8.0) * .9);
+  vec3 c = mix(uColor, uAlarm, uHeat) * (1.0 + sweep * .7);
+  gl_FragColor = vec4(c, a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+const facadeMat = new THREE.ShaderMaterial({ uniforms: { uColor: { value: glow(0x7fa9ff, .85) }, uAlarm: { value: glow(HEX.red, 1.6) }, uHeat: { value: 0 }, uTime: { value: 0 } },
+  vertexShader: FACADE_VERT, fragmentShader: FACADE_FRAG, transparent: true, depthWrite: false });
+const tower = new THREE.Group(); scene.add(tower);
+{
+  const pos = [], nor = [], WALLS = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+  const put = (w, u, y) => { const [nx, nz] = WALLS[w]; pos.push(nx * HALF + nz * u, y, nz * HALF - nx * u); nor.push(nx, 0, nz); };
+  const TOP = 38, STOREY = 1.25;
+  for (let w = 0; w < 4; w++) {
+    for (let y = 0; y <= TOP + .01; y += STOREY) { put(w, -HALF, y); put(w, HALF, y); }
+    for (let i = 0; i <= 8; i++) { const u = -HALF + i * HALF / 4, edge = i === 0 || i === 8; put(w, u, edge ? -8 : 0); put(w, u, edge ? TOP + 3.4 : TOP); }
+    for (const y of [-6, -8, TOP + 1.2, TOP + 3.4]) { put(w, -HALF, y); put(w, HALF, y); }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  tower.add(new THREE.LineSegments(geo, facadeMat));
+
+  // Lit offices on the far walls only (BackSide hides the near ones)
+  const spots = [];
+  for (let w = 0; w < 4; w++) for (let y = .62; y < TOP; y += STOREY) {
+    if (nodes.some(n => y > n.y - .7 && y < n.y + 3.6)) continue;
+    for (let i = 0; i < 8; i++) if (Math.random() < .34) spots.push([w, -HALF + (i + .5) * HALF / 4, y]);
+  }
+  const win = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.5, .85), basic(0xffffff, { side: THREE.BackSide }), spots.length), o = new THREE.Object3D();
+  spots.forEach(([w, u, y], i) => {
+    const [nx, nz] = WALLS[w];
+    o.position.set(nx * HALF + nz * u, y, nz * HALF - nx * u); o.rotation.y = Math.atan2(nx, nz); o.updateMatrix();
+    win.setMatrixAt(i, o.matrix); win.setColorAt(i, glow(pick([0xffc37a, 0xffa958, 0x93a8e8]), rand(.12, .5)));
+  });
+  win.frustumCulled = false; tower.add(win);
+}
+
+// Shared equipment materials
+const rackTex = seedCol => canvasTex(128, 256, (g, w, h) => {
+  g.fillStyle = '#191833'; g.fillRect(0, 0, w, h);
+  for (let y = 6; y < h - 10; y += 16) {
+    g.fillStyle = '#2b2a52'; g.fillRect(6, y, w - 12, 12);
+    for (let x = 12; x < w - 14; x += 8) if (Math.random() < .72) { g.fillStyle = Math.random() < .75 ? seedCol : '#ffd27a'; g.fillRect(x, y + 4, 4, 4); }
+  }
+});
+const rackMat = col => { const t = rackTex(col); return new THREE.MeshStandardMaterial({ color: 0x8f92c8, map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .95, roughness: .5, metalness: .2 }); };
+const M = { steel: solid(0x8088b8), dark: solid(0x35345f), wood: solid(0x6b4038, { metalness: 0 }), white: solid(0xdfe4ff), cy: basic(glow(HEX.cyan, 1.5)), gold: basic(glow(HEX.gold, 1.5)), warm: basic(glow(0xffa050, 1.1)), red: basic(glow(HEX.red, 3)) };
+const spinners = [];     // things that turn: [object, axis, speed]
+const twinkles = [];     // materials that blink
+
+const FURNISH = [
+  // Roof
+  g => {
+    const dish = new THREE.Group(); dish.position.set(-3.7, 1.9, -2.6); g.add(dish);
+    const bowl = mesh(new THREE.SphereGeometry(2.7, 24, 10, 0, Math.PI * 2, 0, 1), solid(0xc9d2ff, { side: THREE.DoubleSide }), 0, 2.7, 0);
+    const tilt = new THREE.Group(); tilt.add(bowl); bowl.rotation.x = Math.PI; bowl.position.y = 2.7; tilt.rotation.set(-.55, 0, .75); dish.add(tilt);
+    cyl(.06, .06, 2.2, M.steel, 0, 1.1, 0, tilt, 6); mesh(new THREE.SphereGeometry(.24, 10, 8), M.cy, 0, 2.2, 0, tilt);
+    cyl(.35, .7, 2, M.dark, 0, -.9, 0, dish, 10);
+    cyl(.07, .2, 6.4, M.steel, 4.4, 3.2, -4.2, g, 6);
+    const beacon = basic(glow(HEX.red, 3)); mesh(new THREE.SphereGeometry(.24, 10, 8), beacon, 4.4, 6.5, -4.2, g); twinkles.push([beacon, glow(HEX.red, 3.2), 2.2]);
+    for (const [y, r] of [[3, .4], [4.3, 2.2], [5.2, 4]]) { const d = cyl(.5, .5, .4, M.white, 4.4 + Math.sin(r) * .35, y, -4.2 + Math.cos(r) * .35, g, 16); d.rotation.set(Math.PI / 2, 0, -r); }
+    const pad = mesh(new THREE.RingGeometry(1.75, 1.95, 32), M.gold, 3.9, .2, 3.6, g); pad.rotation.x = -Math.PI / 2;
+    box(.2, .04, 1.6, M.gold, 3.4, .2, 3.6, g); box(.2, .04, 1.6, M.gold, 4.4, .2, 3.6, g); box(1, .04, .2, M.gold, 3.9, .2, 3.6, g);
+    box(2.2, 1.2, 1.8, M.dark, -4, .7, 4, g);
+  },
+  // Floor 30: the party
+  g => {
+    const tree = new THREE.Group(); tree.position.set(3.9, .1, 3.6); g.add(tree);
+    cyl(.18, .22, .5, M.wood, 0, .25, 0, tree, 8);
+    [[1.45, 1.3, .95], [1.15, 1.15, 1.7], [.82, 1, 2.4], [.48, .8, 3]].forEach(([r, h, y], i) =>
+      mesh(new THREE.ConeGeometry(r, h, 14), new THREE.MeshStandardMaterial({ color: 0x1f8a4c, emissive: 0x0f7a3a, emissiveIntensity: .75 + i * .1, roughness: .8 }), 0, y, 0, tree));
+    const star = mesh(new THREE.OctahedronGeometry(.3), basic(glow(0xffd24a, 3)), 0, 3.65, 0, tree); spinners.push([star, 'y', 1.6]);
+    [0xff3355, 0xffc23a, 0x4fd8ff, 0xffffff].forEach((c, k) => {
+      const mat = basic(glow(c, 2)); twinkles.push([mat, glow(c, c === 0xff3355 ? 4 : 2), 1.3 + k * .37]);
+      for (let i = 0; i < 7; i++) { const f = (i + k / 4) / 7, a = f * 21 + k; const r = lerp(1.4, .3, f); mesh(new THREE.SphereGeometry(.085, 8, 6), mat, Math.cos(a) * r, lerp(.65, 3.1, f), Math.sin(a) * r, tree); }
+    });
+    [[1.5, .4, 0xd43a52], [-1.2, 1, 0x3a78d4], [.3, 1.7, 0xe0a030]].forEach(([x, z, c]) => box(.6, .5, .6, solid(c, { emissive: c, emissiveIntensity: .35 }), x, .3, z, tree));
+    for (const [x, z] of [[-4, -4], [0, -5], [4.2, -4], [-4.6, 3.8]]) { cyl(.9, .9, .1, M.white, x, 1, z, g, 18); cyl(.08, .08, 1, M.steel, x, .5, z, g, 6); cyl(.12, .12, .3, M.warm, x, 1.2, z, g, 8); }
+    for (let i = 0; i < 13; i++) for (const z of [-6.6, 6.6]) mesh(new THREE.SphereGeometry(.1, 8, 6), i % 2 ? M.gold : M.warm, -6 + i, 2.9 - Math.sin(i / 12 * Math.PI * 3) ** 2 * .35, z, g);
+    const bar = box(3.4, 1.1, .8, M.wood, -4.2, .6, .2, g); bar.rotation.y = Math.PI / 2;
+  },
+  // Floor 20: core routers
+  g => {
+    const m = rackMat('#45dcff');
+    for (const [x, z] of [[-4.6, -4], [4.6, -4], [-4.6, 4], [4.6, 4]]) { box(2.6, 2.8, 1.9, m, x, 1.5, z, g); box(2.7, .12, 2, M.cy, x, 2.98, z, g); }
+    for (const [r, s] of [[2.5, .7], [3, -.45]]) { const t = mesh(new THREE.TorusGeometry(r, .05, 6, 48, Math.PI * 1.6), M.gold, 0, 1.5, 0, g); t.rotation.x = Math.PI / 2; spinners.push([t, 'z', s]); }
+  },
+  // Floor 15: firewall
+  g => {
+    const m = rackMat('#ff8a5c');
+    for (const x of [-5, -2.6, 2.6, 5]) box(1.7, 2.6, 1.5, m, x, 1.4, -5, g);
+    const wall = canvasTex(256, 96, (c, w, h) => {
+      c.fillStyle = '#3a1526'; c.fillRect(0, 0, w, h);
+      for (let r = 0; r < 6; r++) for (let i = -1; i < 9; i++) { c.fillStyle = `hsl(${rand(10, 30)},${rand(75, 95)}%,${rand(42, 60)}%)`; c.fillRect(i * 32 + (r % 2) * 16 + 2, r * 16 + 2, 28, 12); }
+    });
+    const mat = new THREE.MeshStandardMaterial({ map: wall, emissive: 0xffffff, emissiveMap: wall, emissiveIntensity: .8, side: THREE.DoubleSide });
+    for (const [x, z, r] of [[-4.6, 3.4, .5], [0, 5, 0], [4.6, 3.4, -.5]]) { const p = box(3.6, 2.2, .3, mat, x, 1.2, z, g); p.rotation.y = r; }
+  },
+  // Floor 10: LAN and phones
+  g => {
+    const m = rackMat('#7dffc0');
+    box(2, 2.6, 5.4, m, -5.2, 1.4, 0, g);
+    for (const x of [-1.2, 2, 5]) for (const z of [-4.6, 4.6]) {
+      box(2.3, .1, 1.3, M.wood, x, .95, z, g); box(.1, .9, 1.1, M.dark, x - 1, .5, z, g); box(.1, .9, 1.1, M.dark, x + 1, .5, z, g);
+      box(.9, .6, .08, M.cy, x - .3, 1.4, z, g); box(.45, .18, .4, M.dark, x + .7, 1.1, z, g); box(.12, .06, .08, twPhone, x + .7, 1.24, z, g);
+    }
+  },
+  // Basement: vault and generator
+  g => {
+    const vault = new THREE.Group(); vault.position.set(-4, 1.75, 2.6); vault.rotation.y = .55; g.add(vault);
+    const door = new THREE.Group(); vault.add(door);
+    const disc = cyl(1.65, 1.65, .55, M.steel, 0, 0, 0, door, 32); disc.rotation.x = Math.PI / 2;
+    mesh(new THREE.TorusGeometry(1.7, .16, 8, 36), M.gold, 0, 0, .1, door);
+    const wheel = new THREE.Group(); wheel.position.z = .5; door.add(wheel); spinners.push([wheel, 'z', .5]);
+    mesh(new THREE.TorusGeometry(.62, .07, 6, 24), M.white, 0, 0, 0, wheel);
+    for (let i = 0; i < 3; i++) { const s = box(1.5, .1, .1, M.white, 0, 0, 0, wheel); s.rotation.z = i * Math.PI / 3; }
+    box(3.8, 3.5, 1, M.dark, 0, 0, -.85, vault);
+    const gen = new THREE.Group(); gen.position.set(4, .2, -3); g.add(gen);
+    box(4, 1.5, 2.2, solid(0xc98a2c, { emissive: 0x6b4010, emissiveIntensity: .6 }), 0, .9, 0, gen);
+    for (const x of [-1.2, 0, 1.2]) cyl(.3, .3, 1, M.steel, x, 2, 0, gen, 12);
+    const fly = mesh(new THREE.TorusGeometry(.7, .16, 8, 24), M.warm, -2.2, 1, 0, gen); fly.rotation.y = Math.PI / 2;
+    const m = rackMat('#ffc65c'); box(1.6, 2.6, 1.4, m, 4.6, 1.4, 4, g); box(1.6, 2.6, 1.4, m, 2.6, 1.4, 5, g); box(1.6, 2.6, 1.4, m, -4.5, 1.4, -5, g);
+  },
+];
+const twPhone = basic(glow(HEX.red, 3)); twinkles.push([twPhone, glow(HEX.red, 3), 1.1]);
+
+const hitNodes = [], hitLinks = [];
+const slabGeo = new THREE.BoxGeometry(HALF * 2, .22, HALF * 2), slabEdges = new THREE.EdgesGeometry(slabGeo);
+const cageGeo = new THREE.BoxGeometry(HALF * 2 + .5, 3.7, HALF * 2 + .5), cageEdges = new THREE.EdgesGeometry(cageGeo);
+for (const n of nodes) {
+  const g = n.group = new THREE.Group(); g.position.y = n.y; tower.add(g);
+  n.slab = mesh(slabGeo, basic(0x2c2f66, { transparent: true, opacity: .5, depthWrite: false }), 0, 0, 0, g);
+  n.edge = new THREE.LineSegments(slabEdges, new THREE.LineBasicMaterial({ color: 0xffffff })); g.add(n.edge);
+  n.hub = cyl(.95, 1.15, 1.5, solid(0x23224a, { emissive: 0x3fd8ff, emissiveIntensity: .5 }), 0, .85, 0, g, 6);
+  n.halo = mesh(new THREE.TorusGeometry(1.45, .08, 8, 40), basic(0xffffff), 0, 1.5, 0, g); n.halo.rotation.x = Math.PI / 2;
+  // quarantine cage
+  n.cage = new THREE.Group(); n.cage.position.y = 1.6; n.cage.visible = false; g.add(n.cage);
+  mesh(cageGeo, basic(HEX.mint, { ...additive, opacity: .07, side: THREE.DoubleSide }), 0, 0, 0, n.cage);
+  n.cage.add(new THREE.LineSegments(cageEdges, new THREE.LineBasicMaterial({ color: glow(HEX.mint, 1.6) })));
+  n.scan = mesh(new THREE.PlaneGeometry(HALF * 2, HALF * 2), basic(HEX.mint, { ...additive, opacity: .22, side: THREE.DoubleSide }), 0, 0, 0, n.cage); n.scan.rotation.x = -Math.PI / 2;
+  // selection frame
+  n.frame = new THREE.LineSegments(cageEdges, new THREE.LineBasicMaterial({ color: glow(0xffffff, 1.3), transparent: true, opacity: 0 })); n.frame.position.y = 1.6; g.add(n.frame);
+  FURNISH[n.id](g);
+  const hit = box(HALF * 2, 3, HALF * 2, basic(0), 0, 1.4, 0, g); hit.visible = false; hit.userData.obj = n; hitNodes.push(hit);
+}
+
+// Risers: four glass strands in a conduit, split so the middle can go missing
+const strandGeo = new THREE.CylinderGeometry(.075, .075, 1, 6), pipeGeo = new THREE.CylinderGeometry(.62, .62, 1, 12, 1, true);
+for (const L of RISERS) {
+  const A = L.a === WAN ? WAN_POS : nodes[L.a].pos, B = nodes[L.b].pos;
+  const g = L.group = new THREE.Group(); scene.add(g);
+  g.position.copy(A).lerp(B, .5);
+  g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), A.clone().sub(B).normalize());
+  L.mat = basic(0xffffff); L.pipeMat = basic(0xffffff, { ...additive, opacity: .12, side: THREE.DoubleSide });
+  L.mid = new THREE.Group(); g.add(L.mid);
+  for (const [c, s, parent] of [[-.31, .38, g], [0, .24, L.mid], [.31, .38, g]]) {
+    if (L.kind === 'riser') for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .5; const m = mesh(strandGeo, L.mat, Math.cos(a) * .38, c * L.len, Math.sin(a) * .38, parent); m.scale.y = s * L.len; }
+    const p = mesh(pipeGeo, L.pipeMat, 0, c * L.len, 0, parent); p.scale.y = s * L.len; if (L.kind === 'wan') p.scale.x = p.scale.z = 1.3;
+  }
+  // blackhole marker
+  L.sink = new THREE.Group(); L.sink.visible = false; g.add(L.sink);
+  mesh(new THREE.SphereGeometry(.85, 20, 14), basic(0x000000), 0, 0, 0, L.sink);
+  [[1.3, .1, 2.6], [1.75, .06, 1.7]].forEach(([r, t, k], i) => { const m = mesh(new THREE.TorusGeometry(r, t, 8, 40), basic(glow(HEX.violet, k)), 0, 0, 0, L.sink); m.rotation.x = Math.PI / 2 + (i ? .5 : -.3); });
+  const gap = 3.4;
+  const hit = cyl(1.5, 1.5, L.len - gap, basic(0), 0, L.kind === 'wan' ? 1.7 : .1, 0, g, 8); hit.visible = false; hit.userData.obj = L; hitLinks.push(hit);
+  L.hit = hit;
+}
+function buildTunnel(L) {
+  L.mat = basic(glow(HEX.mint, 1.4), { transparent: true, opacity: .9 });
+  L.mesh = mesh(new THREE.TubeGeometry(L.curve, 48, .16, 6), L.mat); scene.add(L.mesh);
+  L.mesh.userData.obj = L;
+}
+
+/* ---- packets: three instanced meshes ---- */
+const MAXP = 400, inst = {}, dummy = new THREE.Object3D();
+{
+  const make = (geo, mat) => { const m = new THREE.InstancedMesh(geo, mat, MAXP); m.frustumCulled = false; for (let i = 0; i < MAXP; i++) m.setColorAt(i, glow(0xffffff)); m.count = 0; scene.add(m); return m; };
+  inst.ball = make(new THREE.SphereGeometry(.2, 10, 8), basic(0xffffff));
+  inst.spike = make(new THREE.OctahedronGeometry(.42), basic(0xffffff));
+  inst.trail = make(new THREE.CylinderGeometry(.13, .02, 1, 6), basic(0xffffff, { ...additive, opacity: .5 }));
+}
+const PCOL = { cyan: glow(HEX.cyan, 2.2), gold: glow(HEX.gold, 2.4), red: glow(HEX.red, 5) };
+const colTmp = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0), dirV = new THREE.Vector3();
+function drawPackets(time) {
+  let b = 0, s = 0, k = 0;
+  for (const p of G.packets) {
+    if (k >= MAXP) break;
+    packetPos(p, tmp);
+    p.link.at(clamp((p.dir > 0 ? p.t : 1 - p.t) - p.dir * .03, 0, 1), tmp2);
+    dirV.copy(tmp).sub(tmp2); if (dirV.lengthSq() < 1e-6) dirV.copy(UP); dirV.normalize();
+    const w = p.link.kind === 'tunnel' ? .15 : .38;
+    tmp.x += Math.cos(p.off) * w; tmp.z += Math.sin(p.off) * w;
+    const red = p.type === 'red', pulse = red ? 1 + Math.sin(time * 9 + p.phase) * .28 : 1;
+    dummy.position.copy(tmp); dummy.scale.setScalar(pulse); dummy.rotation.set(red ? time * 3 + p.phase : 0, red ? time * 2 : 0, 0); dummy.updateMatrix();
+    colTmp.copy(PCOL[p.type]); if (red) colTmp.multiplyScalar(.75 + pulse * .4);
+    const m = red ? inst.spike : inst.ball, i = red ? s++ : b++;
+    m.setMatrixAt(i, dummy.matrix); m.setColorAt(i, colTmp);
+    const len = red ? 1.9 : 1.4;
+    dummy.position.copy(tmp).addScaledVector(dirV, -len / 2); dummy.quaternion.setFromUnitVectors(UP, dirV); dummy.scale.set(red ? 1.7 : 1, len, red ? 1.7 : 1); dummy.updateMatrix();
+    inst.trail.setMatrixAt(k, dummy.matrix); inst.trail.setColorAt(k++, colTmp);
+  }
+  inst.ball.count = b; inst.spike.count = s; inst.trail.count = k;
+  for (const m of Object.values(inst)) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+}
+
+/* ====================================================================
+   4. JUICE: sparks, rings, light bursts, shake
+   ==================================================================== */
+const SPARKS = 420, spark = { i: 0, pos: new Float32Array(SPARKS * 3).fill(-999), col: new Float32Array(SPARKS * 3), base: [], vel: [], life: new Float32Array(SPARKS) };
+for (let i = 0; i < SPARKS; i++) { spark.vel.push(new THREE.Vector3()); spark.base.push(new THREE.Color()); }
+const sparkGeo = new THREE.BufferGeometry();
+sparkGeo.setAttribute('position', new THREE.BufferAttribute(spark.pos, 3));
+sparkGeo.setAttribute('color', new THREE.BufferAttribute(spark.col, 3));
+const dotTex = canvasTex(32, 32, g => { const r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, '#fff'); r.addColorStop(.4, 'rgba(255,255,255,.7)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); });
+{ const m = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ size: .42, map: dotTex, vertexColors: true, ...additive })); m.frustumCulled = false; scene.add(m); }
+function burst(at, hex, count, power) {
+  const c = glow(hex, hex === HEX.red ? 4 : 2);
+  for (let k = 0; k < count; k++) {
+    const i = spark.i = (spark.i + 1) % SPARKS;
+    spark.pos.set([at.x, at.y, at.z], i * 3); spark.life[i] = rand(.5, 1.1); spark.base[i].copy(c);
+    spark.vel[i].set(rand(-1, 1), rand(-.4, 1), rand(-1, 1)).normalize().multiplyScalar(power * rand(.4, 1.2));
+  }
+}
+const rings = Array.from({ length: 10 }, () => { const m = mesh(new THREE.RingGeometry(.9, 1, 48), basic(0xffffff, { ...additive, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); return { m, t: 1, size: 1, c: new THREE.Color() }; });
+let ringI = 0;
+function ring(at, hex, size) { const r = rings[ringI = (ringI + 1) % rings.length]; r.m.position.copy(at); r.t = 0; r.size = size; r.c.copy(glow(hex, hex === HEX.red ? 4 : 2)); r.m.visible = true; }
+// Light shafts for the "volumetric" look
+const rayTex = canvasTex(256, 256, g => {
+  g.translate(128, 128);
+  for (let i = 0; i < 46; i++) {
+    g.save(); g.rotate(rand(0, 6.283));
+    const len = rand(50, 126), w = rand(.015, .07), r = g.createLinearGradient(0, 0, len, 0);
+    r.addColorStop(0, 'rgba(255,255,255,.32)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = r; g.beginPath(); g.moveTo(0, 0); g.lineTo(len, -len * w); g.lineTo(len, len * w); g.fill(); g.restore();
+  }
+  const c = g.createRadialGradient(0, 0, 0, 0, 0, 60); c.addColorStop(0, 'rgba(255,255,255,.9)'); c.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = c; g.fillRect(-128, -128, 256, 256);
+});
+const flashes = Array.from({ length: 6 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: rayTex, ...additive, depthTest: false, opacity: 0 })); s.visible = false; scene.add(s); return { s, t: 1, size: 1 }; });
+let flashI = 0, shakeAmt = 0, bloomKick = 0, vignette = 0;
+function flash(at, hex, size) { const f = flashes[flashI = (flashI + 1) % flashes.length]; f.s.position.copy(at); f.s.material.color.copy(glow(hex, hex === HEX.red ? 2 : 1.2)); f.s.material.rotation = rand(0, 6); f.t = 0; f.size = size; f.s.visible = true; }
+function shake(a) { if (!calm) shakeAmt = Math.min(1.1, Math.max(shakeAmt, a)); }
+function boom(at, hex, power) { flash(at, hex, 10 + power * 16); burst(at, hex, 14 + power * 34, 5 + power * 6); ring(at, hex, 6 + power * 8); shake(power * .9); bloomKick = Math.max(bloomKick, calm ? .15 : power * .55); }
+function drawFx(dt) {
+  for (let i = 0; i < SPARKS; i++) {
+    if (spark.life[i] <= 0) continue;
+    spark.life[i] -= dt; const v = spark.vel[i], j = i * 3; v.y -= 9 * dt; v.multiplyScalar(1 - dt * .8);
+    spark.pos[j] += v.x * dt; spark.pos[j + 1] += v.y * dt; spark.pos[j + 2] += v.z * dt;
+    const a = clamp(spark.life[i] * 1.6, 0, 1), c = spark.base[i]; spark.col[j] = c.r * a; spark.col[j + 1] = c.g * a; spark.col[j + 2] = c.b * a;
+    if (spark.life[i] <= 0) spark.pos[j + 1] = -999;
+  }
+  sparkGeo.attributes.position.needsUpdate = sparkGeo.attributes.color.needsUpdate = true;
+  for (const r of rings) if (r.m.visible) { r.t += dt * 1.5; if (r.t >= 1) { r.m.visible = false; continue; } r.m.scale.setScalar(.5 + r.size * (1 - (1 - r.t) ** 3)); r.m.material.color.copy(r.c).multiplyScalar((1 - r.t) ** 1.5); }
+  for (const f of flashes) if (f.s.visible) { f.t += dt * 1.4; if (f.t >= 1) { f.s.visible = false; continue; } f.s.scale.setScalar(f.size * (.55 + f.t * .6)); f.s.material.opacity = (1 - f.t) ** 2; }
+  shakeAmt *= Math.exp(-dt * 4.2); bloomKick *= Math.exp(-dt * 3.2); vignette *= Math.exp(-dt * 2.6);
+  bloom.strength = BLOOM + bloomKick;
+  $('vignette').style.opacity = clamp(vignette, 0, .8).toFixed(3);
+}
+
+/* ---- scene state from network state ---- */
+const stateOf = n => n.down ? 'red' : n.comp ? 'red' : n.q ? 'mint' : n.cpu > 72 ? 'gold' : 'cyan';
+const linkState = L => L.cut ? 'red' : L.hole ? 'violet' : L.infected ? 'red' : L.warn ? 'gold' : L.kind === 'tunnel' ? 'mint' : 'cyan';
+const cNow = new THREE.Color();
+function drawNetwork(time) {
+  const beat = .5 + .5 * Math.sin(time * 7), slow = .5 + .5 * Math.sin(time * 2);
+  for (const n of nodes) {
+    const st = stateOf(n), hot = G.hover === n, sel = G.sel === n || G.first === n, bad = st === 'red';
+    cNow.copy(glow(HEX[st], bad ? 1.4 + beat * 2.4 : .75 + n.blink + (hot ? .6 : 0)));
+    n.halo.material.color.copy(cNow); n.halo.scale.setScalar(1 + n.blink * .2);
+    n.edge.material.color.copy(glow(bad ? HEX.red : st === 'mint' ? HEX.mint : 0x86a6ff, bad ? 1 + beat * 2 : hot ? 1.3 : .75));
+    n.slab.material.color.set(bad ? 0x8c1436 : hot || sel ? 0x4a55a8 : 0x2c2f66); n.slab.material.opacity = bad ? .4 + beat * .3 : .5;
+    n.hub.material.emissive.copy(glow(HEX[st], n.down ? beat * .5 : .55)); n.hub.rotation.y = time * .3 * (n.down ? 0 : 1);
+    n.cage.visible = n.q > 0; if (n.q) n.scan.position.y = Math.sin(time * 2.4) * 1.7;
+    n.frame.material.opacity = sel ? .85 : hot ? .5 : 0; n.frame.material.color.copy(glow(G.first === n ? HEX.mint : 0xffffff, 1.2));
+  }
+  for (const L of links) {
+    const st = linkState(L), hot = G.hover === L, sel = G.sel === L;
+    const k = L.cut ? .5 + beat : L.infected ? 1.5 + beat * 2.5 : L.warn ? .6 + beat * 2 : L.hole ? 1.2 : L.kind === 'tunnel' ? 1.1 + slow * .3 : .55;
+    L.mat.color.copy(glow(HEX[st], k + (hot ? .9 : sel ? .6 : 0)));
+    if (L.kind === 'tunnel') { L.mat.opacity = L.life < 5 ? .35 + beat * .5 : .9; continue; }
+    L.pipeMat.color.copy(glow(HEX[st], 1)); L.pipeMat.opacity = hot ? .42 : sel ? .32 : L.infected || L.warn ? .16 + beat * .16 : .11;
+    L.mid.visible = !L.cut;
+    L.sink.visible = L.hole > 0; if (L.hole) { L.sink.rotation.y = time * 3; L.sink.scale.setScalar(Math.min(1, L.hole * 2) * (1 + slow * .12)); }
+    if (L.cut && Math.random() < .12) { L.at(pick([.38, .62]), tmp); burst(tmp, HEX.gold, 3, 4); }
+  }
+  for (const [o, ax, s] of spinners) o.rotation[ax] = time * s;
+  twinkles.forEach(([m, c, s], i) => m.color.copy(c).multiplyScalar(.3 + .7 * (.5 + .5 * Math.sin(time * s * 2.4 + i * 1.7))));
+  const worst = Math.min(nodes[ROOF].hp, nodes[VAULT].hp);
+  facadeMat.uniforms.uHeat.value = lerp(facadeMat.uniforms.uHeat.value, clamp((45 - worst) / 60, 0, .7) * (.6 + slow * .4) + vignette * .4, .08);
+  facadeMat.uniforms.uTime.value = snowMat.uniforms.uTime.value = time;
+}
+
+/* ---- camera ---- */
+const VIEWS = {
+  1: { dir: [.66, .36, .74], dist: 84, target: [0, 20.5, 0], fov: 46 },
+  2: { dir: [.55, -.4, .8], dist: 45, target: [0, 15.5, 0], fov: 66 },
+  3: { dir: [.24, 1, .42], dist: 48, target: [0, 19, 0], fov: 52 },
+};
+let cam = 1, tween = null;
+function setCam(k, time = 1.5) {
+  cam = k; const v = VIEWS[k];
+  const target = new THREE.Vector3(...v.target);
+  // Portrait windows need more distance to keep the whole tower in frame
+  const fit = Math.max(1, (k === 3 ? 1.1 : .78) / camera.aspect);
+  const pos = new THREE.Vector3(...v.dir).normalize().multiplyScalar(v.dist * Math.min(fit, 1.75)).add(target);
+  pos.y = Math.max(pos.y, 1.2);
+  tween = { t: 0, time, p0: camera.position.clone(), q0: controls.target.clone(), f0: camera.fov, p1: pos, q1: target, f1: v.fov };
+  controls.enabled = false;
+  document.querySelectorAll('[data-cam]').forEach(b => b.classList.toggle('on', +b.dataset.cam === k));
+}
+function drawCamera(dt) {
+  if (tween) {
+    tween.t = Math.min(1, tween.t + dt / tween.time);
+    const e = tween.t < .5 ? 4 * tween.t ** 3 : 1 - (-2 * tween.t + 2) ** 3 / 2;
+    // swing around the tower instead of cutting through it
+    const a = tmp.copy(tween.p0).sub(tween.q0), b = tmp2.copy(tween.p1).sub(tween.q1), r = lerp(a.length(), b.length(), e);
+    controls.target.lerpVectors(tween.q0, tween.q1, e);
+    camera.position.lerpVectors(a, b, e); if (camera.position.lengthSq() < 1) camera.position.set(0, 0, 1);
+    camera.position.setLength(r).add(controls.target);
+    camera.fov = lerp(tween.f0, tween.f1, e); camera.updateProjectionMatrix(); camera.lookAt(controls.target);
+    if (tween.t >= 1) { tween = null; controls.enabled = true; }
+  } else {
+    controls.autoRotate = !calm && cam === 1 && !G.mode && !G.hover;
+    controls.update();
+    if (camera.position.y < 1) { camera.position.y = 1; camera.lookAt(controls.target); }
+  }
+}
+
+/* ---- picking ---- */
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(9, 9);
+let mouseOn = false, downAt = null;
+function pickAt() {
+  ray.setFromCamera(mouse, camera);
+  const tunnels = links.filter(l => l.mesh).map(l => l.mesh);
+  const t = ray.intersectObjects(tunnels, false)[0]; if (t) return t.object.userData.obj;
+  const l = ray.intersectObjects(hitLinks, false)[0], hub = ray.intersectObjects(nodes.map(n => n.hub), false)[0];
+  if (hub && (!l || hub.distance < l.distance)) return nodes.find(n => n.hub === hub.object);
+  if (l) return l.object.userData.obj;
+  const f = ray.intersectObjects(hitNodes, false)[0];
+  return f ? f.object.userData.obj : null;
+}
+const setMouse = e => { mouse.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); };
+canvas.addEventListener('pointermove', e => { setMouse(e); mouseOn = e.pointerType === 'mouse'; });
+canvas.addEventListener('pointerleave', () => { mouseOn = false; G.hover = null; });
+canvas.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
+canvas.addEventListener('pointerup', e => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 7) return;
+  downAt = null; setMouse(e);
+  if (G.state === 'play') choose(pickAt());
+});
+
+/* ====================================================================
+   5. AUDIO: everything is synthesised
+   ==================================================================== */
+const audio = { ctx: null, muted: false, last: {} };
+function initAudio() {
+  if (audio.ctx) { audio.ctx.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  try {
+    const c = audio.ctx = new AC();
+    audio.out = c.createGain(); audio.out.gain.value = audio.muted ? 0 : .5;
+    const comp = c.createDynamicsCompressor(); audio.out.connect(comp); comp.connect(c.destination);
+    audio.music = c.createGain(); audio.music.gain.value = .3; audio.music.connect(audio.out);
+    const len = c.sampleRate, buf = c.createBuffer(1, len, len), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; audio.noise = buf;
+    audio.next = c.currentTime + .1; audio.beat = 0;
+    setInterval(sequencer, 90);
+  } catch (e) { audio.ctx = null; }
+}
+function tone(f, { type = 'square', at = 0, dur = .12, vol = .1, to = f, out = audio.out, cut = 0 } = {}) {
+  const c = audio.ctx; if (!c || audio.muted || c.state !== 'running') return;
+  const t = c.currentTime + at, o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + dur);
+  g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  if (cut) { const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cut; o.connect(lp); lp.connect(g); } else o.connect(g);
+  g.connect(out); o.start(t); o.stop(t + dur + .02);
+}
+function hiss({ at = 0, dur = .2, vol = .15, type = 'lowpass', freq = 1200, to = freq, out = audio.out } = {}) {
+  const c = audio.ctx; if (!c || audio.muted || c.state !== 'running') return;
+  const t = c.currentTime + at, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+  s.buffer = audio.noise; s.loop = true; f.type = type; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur); s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random() * .5); s.stop(t + dur + .02);
+}
+const limit = (k, gap) => { const n = performance.now(); if (n - (audio.last[k] || 0) < gap) return false; audio.last[k] = n; return true; };
+const sfx = {
+  click() { tone(880, { dur: .05, vol: .05 }); tone(1320, { at: .04, dur: .06, vol: .04 }); },
+  deny() { tone(160, { type: 'sawtooth', dur: .16, vol: .09, to: 110, cut: 900 }); },
+  purge() { if (limit('purge', 60)) tone(rand(1500, 2100), { type: 'triangle', dur: .07, vol: .06, to: 500 }); },
+  hit() { if (limit('hit', 90)) { tone(120, { type: 'sine', dur: .28, vol: .3, to: 42 }); hiss({ dur: .12, vol: .08, freq: 700 }); } },
+  alarm() { if (limit('alarm', 900)) for (let i = 0; i < 3; i++) { tone(740, { at: i * .26, dur: .12, vol: .07, cut: 2600 }); tone(554, { at: i * .26 + .13, dur: .12, vol: .07, cut: 2600 }); } },
+  hole() { tone(620, { type: 'sawtooth', dur: .6, vol: .1, to: 45, cut: 1600 }); hiss({ dur: .6, vol: .1, freq: 4000, to: 120 }); },
+  quarantine() { [294, 370, 440, 587].forEach((f, i) => tone(f, { type: 'triangle', at: i * .05, dur: .5, vol: .08 })); hiss({ type: 'highpass', dur: .3, vol: .03, freq: 5000 }); },
+  tunnel() { tone(180, { type: 'sawtooth', dur: .45, vol: .08, to: 900, cut: 2200 }); [659, 880, 1318].forEach((f, i) => tone(f, { type: 'triangle', at: .3 + i * .07, dur: .22, vol: .07 })); },
+  cut() { hiss({ dur: .5, vol: .3, freq: 5200, to: 200 }); tone(90, { type: 'sine', dur: .5, vol: .3, to: 32 }); tone(2400, { type: 'sawtooth', dur: .1, vol: .05, to: 300 }); },
+  overload() { hiss({ dur: .9, vol: .28, freq: 900, to: 60 }); tone(70, { type: 'sawtooth', dur: .9, vol: .2, to: 28, cut: 400 }); },
+  wave() { for (let i = 0; i < 4; i++) hiss({ type: 'highpass', at: i * .16, dur: .09, vol: .06, freq: 7500 }); [392, 523, 659].forEach((f, i) => tone(f, { type: 'triangle', at: i * .1, dur: .5, vol: .07 })); },
+  lose() { [330, 262, 208, 165].forEach((f, i) => tone(f, { type: 'sawtooth', at: i * .28, dur: .6, vol: .09, cut: 1000 })); },
+  // Beethoven's Ninth, for reasons the vault will understand
+  ode() { const E = 659, F = 698, H = 784, D = 587, C = 523; let t = .4;
+    [[E, 1], [E, 1], [F, 1], [H, 1], [H, 1], [F, 1], [E, 1], [D, 1], [C, 1], [C, 1], [D, 1], [E, 1], [E, 1.5], [D, .5], [D, 2], [E, 1], [E, 1], [F, 1], [H, 1], [H, 1], [F, 1], [E, 1], [D, 1], [C, 1], [C, 1], [D, 1], [E, 1], [D, 1.5], [C, .5], [C, 2]].forEach(([f, n]) => {
+      const d = n * .33; tone(f, { type: 'sawtooth', at: t, dur: d * 1.3, vol: .07, cut: 2400 }); tone(f / 2, { type: 'triangle', at: t, dur: d * 1.3, vol: .08 }); hiss({ type: 'highpass', at: t, dur: .06, vol: .025, freq: 8000 }); t += d; }); },
+};
+function sequencer() {                             // a quiet minor-key pulse that thickens with each wave
+  const c = audio.ctx; if (!c || c.state !== 'running') return;
+  if (audio.next < c.currentTime) audio.next = c.currentTime + .05;
+  while (audio.next < c.currentTime + .22) {
+    if (G.state === 'play' && !audio.muted) {
+      const at = audio.next - c.currentTime, b = audio.beat, root = [55, 55, 65.4, 49][Math.floor(b / 16) % 4], out = audio.music;
+      if (b % 2 === 0) tone(root * (b % 8 === 6 ? 1.5 : 1), { type: 'sawtooth', at, dur: .2, vol: .26, cut: 420, out });
+      if (G.wave > 0 && b % 4 === 2) hiss({ type: 'highpass', at, dur: .05, vol: .06, freq: 7000, out });
+      if (G.wave > 1) tone(root * [4, 6, 8, 9.5][b % 4], { at, dur: .1, vol: .035, cut: 1500, out });
+      if (b % 32 === 0) [4, 4.76, 6].forEach(m => tone(root * m, { type: 'triangle', at, dur: 3.4, vol: .05, out }));
+      audio.beat++;
+    }
+    audio.next += .16;
+  }
+}
+function toggleMute() { audio.muted = !audio.muted; if (audio.ctx) audio.out.gain.value = audio.muted ? 0 : .5; $('mute').textContent = audio.muted ? 'Unmute' : 'Mute'; $('mute').classList.toggle('on', audio.muted); }
+
+/* ====================================================================
+   6. HUD
+   ==================================================================== */
+const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const clockText = () => { const m = Math.min(300, (G.wave + (G.rest > 0 ? 1 : G.waveT / WAVE_LEN)) * 60), h = Math.floor(m / 60); return `${h || 12}:${String(Math.floor(m % 60)).padStart(2, '0')} AM`; };
+function log(cls, text) {
+  const d = document.createElement('div'); d.className = cls; d.textContent = `${clockText().replace(' AM', '')} ${text}`;
+  $('log').append(d); while ($('log').children.length > 9) $('log').firstChild.remove();
+}
+function alertMsg(col, title, text) {
+  const d = document.createElement('div'); d.className = 'alert glass'; d.style.setProperty('--c', CSS[col]);
+  const b = document.createElement('b'); b.textContent = title; d.append(b, text);
+  $('alerts').append(d); for (const old = $('alerts').querySelectorAll('.alert'), i = { n: 0 }; i.n < old.length - (coach.tip ? 1 : 2); i.n++) old[i.n].remove();
+  setTimeout(() => d.remove(), 5200);
+  if (col === 'red') sfx.alarm(); else if (col === 'gold') tone(988, { dur: .1, vol: .05 });
+}
+// Topology strip: the whole tower as a clickable list
+const order = [links[0], nodes[0], links[1], nodes[1], links[2], nodes[2], links[3], nodes[3], links[4], nodes[4], links[5], nodes[5]];
+for (const o of order) {
+  const b = document.createElement('button'); b.className = o.isNode ? 'n' : 'l';
+  b.innerHTML = o.isNode ? `<b>${o.code}</b><em>${o.short}</em><span class="num"></span>` : '<span></span><span class="num"></span>';
+  b.setAttribute('aria-label', o.isNode ? `${o.name}, ${o.role}` : `Riser ${o.name}`);
+  b.onclick = () => { choose(o); b.blur(); };
+  b.onpointerenter = e => { if (e.pointerType === 'mouse') G.hover = o; }; b.onpointerleave = () => { if (G.hover === o) G.hover = null; };
+  o.row = b; $('stack').append(b);
+}
+// Labels that follow the 3D scene
+for (const n of nodes) { n.label = document.createElement('div'); n.label.className = 'f'; n.label.textContent = `${n.name} · ${n.short}`; $('labels').append(n.label); }
+for (const L of RISERS) { L.tag = document.createElement('div'); L.tag.className = 'tag'; L.tag.hidden = true; $('labels').append(L.tag); }
+coach.el = document.createElement('div'); coach.el.id = 'coach'; coach.el.append(document.createElement('b'), document.createElement('span'));
+coach.mark = document.createElement('div'); coach.mark.id = 'marker'; coach.mark.hidden = true; $('labels').append(coach.mark);
+const linkText = L => L.cut ? `Severed ${Math.ceil(L.cut)}s` : L.hole ? `Blackhole ${Math.ceil(L.hole)}s` : L.infected ? 'Hijacked' : L.warn ? 'Tampering' : '';
+const nodeText = n => n.down ? 'Rebooting' : n.comp ? 'Compromised' : n.q ? `Quarantined ${Math.ceil(n.q)}s` : n.cpu > 72 ? 'Running hot' : 'Healthy';
+const right3 = new THREE.Vector3();
+function place(el, v, dx) {
+  v.project(camera);
+  const x = (v.x + 1) / 2 * innerWidth + dx, y = (1 - v.y) / 2 * innerHeight;
+  el.style.transform = `translate(${x.toFixed(1)}px,${(y - 10).toFixed(1)}px)`;
+  return y;
+}
+function drawLabels() {
+  right3.setFromMatrixColumn(camera.matrixWorld, 0);
+  for (const n of nodes) {
+    n.label.hidden = cam === 3 && !tween;
+    if (!n.label.hidden) place(n.label, tmp.copy(right3).multiplyScalar(HALF * 1.35).add(n.pos), 6);
+  }
+  for (const L of RISERS) { const t = linkText(L); L.tag.hidden = !t; if (t) { L.tag.textContent = t; L.at(.5, tmp); place(L.tag, tmp.addScaledVector(right3, 1.4), 6); } }
+}
+function placeMarker() {                          // above the target, and always on screen
+  const o = coach.tip?.at; if (!o || coach.mark.hidden) return;
+  if (o.isNode) tmp.copy(o.pos); else o.at(.5, tmp);
+  tmp.project(camera);
+  const x = clamp((tmp.x + 1) / 2 * innerWidth - 20, 8, innerWidth - 170), y = clamp((1 - tmp.y) / 2 * innerHeight - 50, 8, innerHeight - 130);
+  coach.mark.style.transform = `translate(${x.toFixed(1)}px,${(y + (calm ? 0 : Math.sin(time * 5) * 4)).toFixed(1)}px)`;
+}
+function vital(id, v, text) { const e = $(id); e.children[1].textContent = text; e.querySelector('i').style.transform = `scaleX(${clamp(v / 100, 0, 1)})`; e.classList.toggle('low', v < 30); }
+const TIPS = { d: 'Red packets are inside. Blackhole this riser with B.' };
+function drawInspector() {
+  const o = G.sel; let h;
+  if (!o) h = `<h2>Nothing selected</h2><p>Click a floor or riser to read its live status.</p><div class="tip" style="border:0;padding:0;margin:0"><span style="color:var(--cyan)">Cyan</span> is holiday traffic, <span style="color:var(--gold)">gold</span> is BGP, <span style="color:var(--red)">crimson</span> is Hans.</div>`;
+  else if (o.isNode) {
+    const st = stateOf(o), hot = o.cpu > 72;
+    const pts = o.hist.map((v, i) => `${(i / 39 * 250).toFixed(1)},${(40 - clamp(v, 0, 100) * .38).toFixed(1)}`).join(' ');
+    const tip = o.down ? 'Rebooting. Traffic needs another way round.' : o.comp ? 'A rogue host is answering for the gateway. Press Q.' : o.q ? 'Isolated. Malware dies here, and so does bandwidth.' : hot ? 'Close to overload. Purge the red packets reaching it.' : o.id === F15 ? 'Drops about a third of red packets passing through.' : '';
+    h = `<h2>${o.name}</h2><p>${esc(o.role)}</p><span class="chip" style="--c:${CSS[st]}">${nodeText(o)}</span>
+      <svg viewBox="0 0 250 42" width="100%" height="42" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${CSS[st]}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+      <dl><dt>Device</dt><dd>${o.gear}</dd><dt>CPU load</dt><dd>${Math.min(100, Math.round(o.cpu))}%</dd>
+      <dt>BGP peers</dt><dd>${o.down ? 0 : o.up}/${o.peers} ${o.down ? 'Idle' : o.up < o.peers ? 'Active' : 'Established'}</dd>
+      <dt>VLAN</dt><dd>${o.vlan}</dd><dt>VLAN state</dt><dd>${o.q ? 'isolated' : o.comp ? 'poisoned' : o.down ? 'suspended' : 'active'}</dd>
+      ${o.id === ROOF || o.id === VAULT ? `<dt>Integrity</dt><dd>${Math.ceil(o.hp)}%</dd>` : ''}</dl>${tip ? `<div class="tip">${tip}</div>` : ''}`;
+  } else {
+    const on = G.packets.filter(p => p.link === o), red = on.filter(p => p.type === 'red').length, st = linkState(o);
+    const tip = o.cut ? 'Fiber is being spliced. Bridge it with R.' : o.infected ? 'Traffic here is being rewritten. Press B.' : o.hole ? 'Red packets die here. Some good ones do too.' : red ? TIPS.d : '';
+    h = `<h2>${o.kind === 'tunnel' ? 'MPLS tunnel' : o.kind === 'wan' ? 'WAN beam' : 'Riser'} ${o.kind === 'wan' ? '' : o.name}</h2><p>${o.kind === 'tunnel' ? 'Emergency redundant path' : o.kind === 'wan' ? 'Everything from the internet arrives here' : 'Vertical fiber trunk'}</p>
+      <span class="chip" style="--c:${CSS[st]}">${o.kind === 'tunnel' ? `Up, ${Math.ceil(o.life)}s left` : linkText(o) || 'Forwarding'}</span>
+      <dl><dt>Packets in flight</dt><dd>${on.length}</dd><dt>Hostile</dt><dd style="color:${red ? 'var(--red)' : 'inherit'}">${red}</dd>
+      <dt>Metric</dt><dd>${o.cut ? 'unreachable' : o.kind === 'tunnel' ? 160 : 10}</dd><dt>Community</dt><dd>${o.hole ? '65535:666' : o.infected ? '64666:31337' : '65020:100'}</dd></dl>${tip ? `<div class="tip">${tip}</div>` : ''}`;
+  }
+  $('inspect').innerHTML = h;
+}
+function drawHud() {
+  $('clock').textContent = clockText();
+  $('waveName').textContent = G.rest > 0 ? 'Next wave incoming' : `Wave ${G.wave + 1} of ${LAST}: ${WAVES[G.wave].name}`;
+  $('waveBar').style.transform = `scaleX(${G.rest > 0 ? 0 : clamp(1 - G.waveT / WAVE_LEN, 0, 1)})`;
+  vital('vRoof', nodes[ROOF].hp, Math.ceil(nodes[ROOF].hp) + '%'); vital('vVault', nodes[VAULT].hp, Math.ceil(nodes[VAULT].hp) + '%'); vital('vBw', G.bw, Math.round(G.bw) + '%');
+  $('score').textContent = Math.floor(G.score).toLocaleString('en-US');
+  const red = new Map(); for (const p of G.packets) if (p.type === 'red') red.set(p.link, (red.get(p.link) || 0) + 1);
+  for (const o of order) {
+    const b = o.row, st = o.isNode ? stateOf(o) : linkState(o), r = red.get(o) || 0;
+    b.classList.toggle('sel', G.sel === o); b.classList.toggle('hover', G.hover === o); b.classList.toggle('first', G.first === o); b.classList.toggle('cut', !!o.cut);
+    const alarm = !o.isNode && st === 'cyan' && r;
+    b.style.setProperty('--c', alarm ? CSS.red : st === 'cyan' ? (o.isNode ? CSS.dim : '#6fb9d0') : CSS[st]);
+    if (o.isNode) b.children[2].textContent = o.down ? 'down' : o.comp ? 'ARP!' : o.q ? Math.ceil(o.q) + 's' : Math.min(100, Math.round(o.cpu)) + '%';
+    else { b.children[0].textContent = linkText(o) || (o.kind === 'wan' ? 'WAN' : ''); b.children[1].textContent = r ? r + ' red' : ''; }
+  }
+  const act = (k, wait, frac, text) => { const b = document.querySelector(`[data-act=${k}]`); b.classList.toggle('on', G.mode === k); b.classList.toggle('wait', wait); b.children[2].textContent = text; b.children[3].style.transform = `scaleX(${clamp(frac, 0, 1)})`; };
+  const tun = links.length - RISERS.length;
+  act('R', G.rCool > 0 || tun >= MAX_TUNNELS, 1 - G.rCool / R_COOL, `${MAX_TUNNELS - tun} of ${MAX_TUNNELS} tunnels`);
+  act('B', G.holes < 1, G.holes >= HOLE_MAX ? 1 : G.holeT / HOLE_REGEN, `${G.holes} of ${HOLE_MAX} routes`);
+  act('Q', G.qCool > 0, 1 - G.qCool / Q_COOL, G.qCool > 0 ? `Ready in ${Math.ceil(G.qCool)}s` : 'Isolate a floor');
+  for (const n of nodes) { n.hist.push(n.cpu); n.hist.shift(); n.label.style.setProperty('--c', CSS[stateOf(n)]); }
+  for (const L of RISERS) L.tag.style.setProperty('--c', CSS[linkState(L)]);
+  drawInspector();
+}
+
+/* ---- game flow ---- */
+function begin() {
+  Object.assign(coach, { key: '', age: 0, quiet: 0, tip: null, good: 0, tick: 0, blame: { d: 0, a: 0, c: 0 } });
+  initAudio(); resetNetwork(); clearFinale();
+  G.sel = G.hover = null; setMode(null); $('log').textContent = ''; $('alerts').textContent = '';
+  G.state = 'play'; document.body.classList.add('live');
+  $('menu').classList.remove('show'); $('end').classList.remove('show');
+  setCam(1, 2.4); startWave(0); drawHud(); document.activeElement?.blur();
+}
+function pause(on) {
+  if (on && G.state === 'play') { G.state = 'pause'; $('pause').classList.add('show'); $('resume').focus(); }
+  else if (!on && G.state === 'pause') { G.state = 'play'; $('pause').classList.remove('show'); document.activeElement?.blur(); }
+}
+let best = 0; try { best = +localStorage.getItem('nakatomi-noc-best') || 0; } catch (e) { }
+const showBest = () => { $('best').textContent = best ? `Best shift: ${best.toLocaleString('en-US')}.` : ''; };
+showBest();
+function finish(won, victim) {
+  if (G.state !== 'play') return;
+  if (won) G.score += 1000 + (nodes[ROOF].hp + nodes[VAULT].hp) * 10;
+  G.state = won ? 'won' : 'lost'; setMode(null); G.queue = []; G.events = [];
+  const s = Math.floor(G.score), record = s > best;
+  if (record) { best = s; try { localStorage.setItem('nakatomi-noc-best', s); } catch (e) { } showBest(); }
+  $('endStats').innerHTML = [[s.toLocaleString('en-US'), record ? 'Score, a new best' : 'Score'], [G.purged, 'Red packets purged'], [G.hits, 'Payloads landed'], [G.delivered, 'Packets delivered']].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('');
+  if (won) {
+    for (const p of G.packets) if (p.type === 'red') kill(p);
+    for (const n of nodes) n.comp = 0; for (const L of links) L.infected = L.warn = 0;
+    $('endTitle').textContent = 'Now you have enable mode. Ho ho ho.';
+    $('endText').textContent = '5:00 AM. The roof is up, the vault is shut, and the building is still mostly standing.';
+    $('endLog').textContent = [
+      'noc# show ip route hans.gruber',
+      '% Route withdrawn at floor 30. Reason: gravity.',
+      'noc# show inventory',
+      '  1x white vest (formerly)     0x shoes',
+      '  1x air duct, inspected on hands and knees',
+      '  1x limo, still waiting in the garage',
+      '  $640M in bearer bonds, now part of the snowfall',
+      'noc# show power',
+      '  Seventh lock: held. Do not let anyone cut the grid.',
+      'noc# ! For the record: yes, it is a Christmas game.',
+    ].join('\n');
+    startFinale();
+  } else {
+    $('endTitle').textContent = victim.id === VAULT ? 'The vault is open' : 'The roof went dark';
+    $('endText').textContent = victim.id === VAULT ? `Hans is already loading the bonds. You held until ${clockText()}.` : `No uplink, no cavalry. You held until ${clockText()}.`;
+    $('endLog').textContent = `${victim.gear}# show logging | last\n%SYS-1-LOST: integrity 0% after ${G.hits} payloads\nHint: ${G.hits > 22 ? 'floods are the big killer. Blackhole the WAN beam as soon as the alarm sounds.' : 'a split tower drains both ends. Bridge a cut riser within five seconds.'}`;
+    if (G.wave < 2) {
+      const why = Object.entries(coach.blame).sort((x, y) => y[1] - x[1])[0][0];
+      $('endLog').textContent = {
+        d: 'What beat you: DDoS floods\n\n1. Listen for the flood alarm.\n2. Press B and click the WAN beam above the roof.\n3. Do it before the first red packet lands. One route covers a whole flood.',
+        a: 'What beat you: a hijacked floor\n\n1. Look for the floor glowing red.\n2. Press Q and click it.\n3. It keeps attacking for 20 seconds if you leave it alone.',
+        c: 'What beat you: a cut riser\n\n1. You get 3 seconds of warning before the cut.\n2. Press R, then click the floor above the break and the floor below it.\n3. Finish within 5 seconds and you take no damage.',
+      }[why] + '\n\nTip: the list on the left is clickable, and faster than aiming in 3D.';
+    }
+    boom(victim.pos, HEX.red, 1); sfx.overload(); setTimeout(sfx.lose, 700);
+    setTimeout(() => { if (G.state === 'lost') $('end').classList.add('show'); }, 1900);
+  }
+}
+
+/* ---- finale: one red packet leaves by the window, and the bonds come down ---- */
+const fin = { t: -1 };
+const BONDS = 190, bondGeo = new THREE.PlaneGeometry(1.1, .62);
+const bondTex = canvasTex(128, 72, (g, w, h) => {
+  g.fillStyle = '#efe6c4'; g.fillRect(0, 0, w, h); g.strokeStyle = '#3f7a5c'; g.lineWidth = 5; g.strokeRect(6, 6, w - 12, h - 12);
+  g.fillStyle = '#3f7a5c'; g.font = 'bold 13px Georgia,serif'; g.textAlign = 'center'; g.fillText('BEARER BOND', w / 2, 30); g.fillText('$100,000', w / 2, 52);
+});
+const bonds = new THREE.InstancedMesh(bondGeo, basic(0xffffff, { map: bondTex, side: THREE.DoubleSide, color: 0xc8c8c8 }), BONDS); bonds.visible = false; bonds.frustumCulled = false; scene.add(bonds);
+const bondData = Array.from({ length: BONDS }, () => ({ a: rand(0, 6.28), r: rand(9, 34), y: rand(0, 62), s: rand(2, 4.5), k: rand(0, 6) }));
+const hans = mesh(new THREE.OctahedronGeometry(1), basic(glow(HEX.red, 4))); hans.visible = false; scene.add(hans);
+function clearFinale() { fin.t = -1; bonds.visible = hans.visible = false; }
+function startFinale() {
+  fin.t = 0; fin.landed = fin.shown = false; hans.visible = true; tween = null; controls.enabled = true;
+  document.body.classList.remove('live'); setCam(2, 2.2);
+}
+function drawFinale(dt, time) {
+  if (fin.t < 0) return;
+  fin.t += dt;
+  // teeter on 30, slide out of the window, then fall in slow motion
+  const out = clamp((fin.t - 1.2) / 1, 0, 1), fall = Math.max(0, fin.t - 2.2);
+  hans.position.set(lerp(3, 10.5, out), 31 - 3.4 * fall * fall, lerp(2, 9, out)); hans.rotation.set(time * 2, time * 3, 0);
+  if (hans.visible && Math.random() < .5) burst(hans.position, HEX.red, 1, 1.5);
+  if (hans.position.y <= .5 && !fin.landed) { fin.landed = true; hans.visible = false; hans.position.y = .6; boom(hans.position, HEX.red, .8); sfx.hit(); bonds.visible = true; sfx.ode(); for (let i = 0; i < 5; i++) setTimeout(() => { if (fin.t >= 0) { tmp.set(rand(-18, 18), rand(30, 48), rand(-16, 8)); boom(tmp, pick([HEX.gold, HEX.cyan, HEX.mint]), .3); } }, 400 + i * 480); }
+  if (fin.t > 7.6 && !fin.shown) { fin.shown = true; setCam(1, 3); $('end').classList.add('show'); }
+  if (bonds.visible) {
+    bondData.forEach((b, i) => { b.y -= b.s * dt; if (b.y < 0) b.y += 62;
+      dummy.position.set(Math.cos(b.a + Math.sin(time * .5 + b.k) * .1) * b.r, b.y, Math.sin(b.a) * b.r); dummy.rotation.set(time * 1.3 + b.k, time * .8 + b.k * 2, Math.sin(time + b.k)); dummy.scale.setScalar(1); dummy.updateMatrix(); bonds.setMatrixAt(i, dummy.matrix); });
+    bonds.instanceMatrix.needsUpdate = true;
+  }
+}
+
+/* ---- input ---- */
+$('start').onclick = begin; $('again').onclick = begin; $('resume').onclick = () => pause(false);
+$('mute').onclick = e => { toggleMute(); e.currentTarget.blur(); }; $('pauseBtn').onclick = () => pause(true);
+document.querySelectorAll('[data-cam]').forEach(b => b.onclick = () => { setCam(+b.dataset.cam); b.blur(); });
+document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => { press(b.dataset.act); b.blur(); });
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat && !e.key.startsWith('Arrow')) return;
+  const k = e.key.toLowerCase();
+  if (k === 'm') return toggleMute();
+  if (k === 'p') return pause(G.state === 'play');
+  if (k === 'escape') return G.mode ? setMode(null) : pause(G.state === 'play');
+  if ('123'.includes(k) && document.body.classList.contains('live')) return setCam(+k);
+  if (G.state !== 'play') return;
+  if ('rbq'.includes(k)) return press(k.toUpperCase());
+  if (k === 'arrowdown' || k === 'arrowup') { e.preventDefault(); const i = order.indexOf(G.sel); G.sel = order[(i < 0 ? (k === 'arrowdown' ? 0 : order.length - 1) : i + (k === 'arrowdown' ? 1 : -1) + order.length) % order.length]; G.hover = null; mouseOn = false; sfx.click(); drawInspector(); }
+  if (k === 'enter' && G.mode && G.sel) choose(G.sel);
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setPixelRatio(ratio); renderer.setSize(w, h, false);
+  composer.setPixelRatio(ratio); composer.setSize(w, h);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  snowMat.uniforms.uScale.value = h * ratio * .9;
+}
+addEventListener('resize', () => { resize(); if (G.state !== 'menu') setCam(cam, .4); });
+
+/* ====================================================================
+   7. MAIN LOOP
+   ==================================================================== */
+let last = performance.now(), hudT = 0, time = 0, slowT = 0, frameAvg = 16;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const raw = Math.min(200, now - last); last = now;
+  tick(Math.min(.05, raw / 1000));
+  // Slow machine? Give up resolution first, then bloom.
+  frameAvg = lerp(frameAvg, raw, .04); slowT = frameAvg > 32 && !document.hidden ? slowT + raw : 0;
+  if (slowT > 2500) { slowT = 0; frameAvg = 16; if (ratio > 1) { ratio = 1; resize(); } else useBloom = false; }
+}
+function tick(dt) {
+  if (G.state !== 'pause') { time += dt; step(dt); }
+  if (modeNote > 0 && (modeNote -= dt) <= 0) showMode();
+  drawCamera(dt);
+  camera.updateMatrixWorld();
+  if (mouseOn && G.state === 'play') G.hover = pickAt();
+  canvas.classList.toggle('hot', !!G.hover);
+  drawNetwork(time); drawPackets(time); drawFx(dt); drawFinale(dt, time); drawLabels(); placeMarker();
+  if ((hudT -= dt) <= 0 && document.body.classList.contains('live')) { hudT = .12; drawHud(); }
+  const sx = (Math.random() - .5) * shakeAmt, sy = (Math.random() - .5) * shakeAmt;
+  camera.position.x += sx; camera.position.y += sy;
+  if (useBloom) composer.render(dt); else renderer.render(scene, camera);
+  camera.position.x -= sx; camera.position.y -= sy;
+}
+resetNetwork(); resize();
+{ const a = camera.aspect; camera.position.set(a < 1 ? 60 : 38, 30, a < 1 ? 70 : 46); controls.target.set(a < 1 ? 0 : -9, a < 1 ? 4 : 17, a < 1 ? 0 : 8); controls.update(); }
+window.__noc = { G, nodes, links, RISERS, step, tick, press, choose, begin, finish, coach, blackhole, quarantine, tunnel, setCam, camera, WAVES };   // console toys
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
